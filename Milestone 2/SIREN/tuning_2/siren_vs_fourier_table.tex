@@ -1,0 +1,11 @@
+\begin{table}[ht]
+\centering
+\caption{SIREN vs.\ Fourier-MLP, 8-bit weights, real round trip. Mean $\pm$ sample std over seeds. SIREN width 71 is parameter-matched to the width-64 Fourier-MLP.}
+\begin{tabular}{llrrrr}\toprule
+Image & Model & Params & bpp & PSNR@5000 & PSNR@10000\\\midrule
+kodim05 & SIREN w71 (lr 5e-05) & 10,653 & 0.234 & 19.65$\pm$nan & 19.77\\
+kodim05 & SIREN w71 (lr 0.0001) & 10,653 & 0.234 & 19.67$\pm$nan & 19.63\\
+\addlinespace
+\bottomrule
+\end{tabular}
+\end{table}
