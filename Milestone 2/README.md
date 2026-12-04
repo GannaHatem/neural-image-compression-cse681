@@ -41,5 +41,3 @@ Example full runs from this directory:
 
 Both scripts save raw CSVs, summaries, tables, and plots under the directory supplied to `--out`. The SIREN run uses the time/seed CSV for its Fourier comparison; `--m2-csv` optionally adds the original M2 reference.
 
-## Before submission
-Review and understand the technical draft. Confirm the individual contribution table with the team. Merge the existing M1 bibliography, retaining citation style. Include an accurate AI-assistance disclosure as required by the course. Upload code/results to your repository when ready; this package has not been pushed or submitted.
