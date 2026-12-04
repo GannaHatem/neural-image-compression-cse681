@@ -1,0 +1,4 @@
+image,n_seeds,mean_psnr_db,std_psnr_db,min_psnr_db,max_psnr_db
+kodim01,3,21.970,0.097,21.859,22.038
+kodim13,3,19.338,0.036,19.297,19.360
+kodim23,3,26.415,0.044,26.378,26.463

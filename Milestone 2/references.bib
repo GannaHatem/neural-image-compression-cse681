@@ -1,54 +1,133 @@
-@inproceedings{coin,
-  author = {Dupont, Emilien and Golinski, Adam and
-            Alizadeh, Milad and Teh, Yee Whye and
-            Doucet, Arnaud},
-  title = {{COIN}: {COmpression} with Implicit Neural Representations},
-  booktitle = {International Conference on Learning Representations,
-               Neural Compression Workshop},
-  year = {2021},
-  url = {https://openreview.net/forum?id=yekxhcsVi4}
+@inproceedings{dupont2021coin,
+  author    = {Dupont, Emilien and Golinski, Adam and Alizadeh, Milad
+               and Teh, Yee Whye and Doucet, Arnaud},
+  title     = {{COIN}: {CO}mpression with Implicit Neural Representations},
+  booktitle = {International Conference on Learning Representations, Neural Compression Workshop},
+  year      = {2021},
+  url       = {https://openreview.net/forum?id=yekxhcsVi4}
 }
 
-@inproceedings{c3,
-  author = {Kim, Hyunjik and Bauer, Matthias and
-            Theis, Lucas and Schwarz, Jonathan Richard and
-            Dupont, Emilien},
-  title = {{C3}: High-Performance and Low-Complexity Neural
-           Compression from a Single Image or Video},
-  booktitle = {Proceedings of the IEEE/CVF Conference on
-               Computer Vision and Pattern Recognition},
-  pages = {9347--9358},
-  year = {2024},
-  doi = {10.1109/CVPR52733.2024.00893}
+@inproceedings{ladune2023coolchic,
+  author    = {Ladune, Th{\'e}o and Philippe, Pierrick and Henry, F{\'e}lix and Clare, Gordon and Leguay, Thomas},
+  title     = {{COOL-CHIC}: Coordinate-Based Low Complexity Hierarchical
+               Image Codec},
+  booktitle = {Proceedings of the IEEE/CVF International Conference
+               on Computer Vision (ICCV)},
+  year      = {2023},
+  pages     = {13515--13522},
+  doi       = {10.1109/ICCV51070.2023.01243}
 }
 
+@inproceedings{leguay2023lowcomplexity,
+  author    = {Leguay, Thomas and Ladune, Th{\'e}o and Philippe, Pierrick and Clare, Gordon and Henry, F{\'e}lix and D{\'e}forges, Olivier},
+  title     = {Low-Complexity Overfitted Neural Image Codec},
+  booktitle = {2023 IEEE 25th International Workshop on Multimedia Signal Processing (MMSP)},
+  year      = {2023},
+  pages     = {1--6},
+  doi       = {10.1109/MMSP59012.2023.10337636}
+}
+
+@inproceedings{kim2024c3,
+  author    = {Kim, Hyunjik and Bauer, Matthias and Theis, Lucas
+               and Schwarz, Jonathan Richard and Dupont, Emilien},
+  title     = {{C3}: High-Performance and Low-Complexity Neural
+               Compression from a Single Image or Video},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer
+               Vision and Pattern Recognition (CVPR)},
+  year      = {2024},
+  pages     = {9347--9358},
+  doi       = {10.1109/CVPR52733.2024.00893}
+}
+
+@inproceedings{blard2024overfitted,
+  author    = {Blard, Th{\'e}ophile and Ladune, Th{\'e}o
+               and Philippe, Pierrick and Clare, Gordon
+               and Jiang, Xiaoran and D{\'e}forges, Olivier},
+  title     = {Overfitted Image Coding at Reduced Complexity},
+  booktitle = {2024 32nd European Signal Processing Conference
+               (EUSIPCO)},
+  year      = {2024},
+  pages     = {927--931},
+  doi       = {10.23919/EUSIPCO63174.2024.10714961}
+}
+
+
+@inproceedings{balle2025goodcheapfast,
+  author    = {Ball{\'e}, Jona and Versari, Luca and Dupont, Emilien
+               and Kim, Hyunjik and Bauer, Matthias},
+  title     = {Good, Cheap, and Fast: Overfitted Image Compression
+               with Wasserstein Distortion},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer
+               Vision and Pattern Recognition (CVPR)},
+  year      = {2025},
+  pages     = {23259--23268},
+  doi       = {10.1109/CVPR52734.2025.02166}
+}
+
+@inproceedings{gwilliam2026inrvideo,
+  author    = {Gwilliam, Matthew and Zhang, Roy and Padmanabhan, Namitha
+               and Du, Hongyang and Shrivastava, Abhinav},
+  title     = {How to Design and Train Your Implicit Neural
+               Representation for Video Compression},
+  booktitle = {Proceedings of the IEEE/CVF Winter Conference
+               on Applications of Computer Vision (WACV)},
+  year      = {2026},
+  pages     = {729--739},
+  doi       = {10.1109/WACV61042.2026.00078}
+}
+
+@inproceedings{leguay2024coolchicvideo,
+  author    = {Leguay, Thomas and Ladune, Th{\'e}o and Philippe, Pierrick
+               and D{\'e}forges, Olivier},
+  title     = {Cool-Chic Video: Learned Video Coding with 800 Parameters},
+  booktitle = {2024 Data Compression Conference (DCC)},
+  year      = {2024},
+  doi       = {10.1109/DCC58796.2024.00010}
+}
+
+% data sets
 @misc{kodak,
-  author = {{Eastman Kodak Company}},
-  title = {Kodak Lossless True Color Image Suite},
-  year = {2013},
-  url = {http://r0k.us/graphics/kodak/},
-  note = {Accessed 2026}
-}
+  title        = {Kodak Lossless True Color Image Suite},
+  author       = {{Eastman Kodak Company}},
+  howpublished = {\url{http://r0k.us/graphics/kodak/}},
+  note         = {Accessed 2026},
+  year         = {2013} 
+} % 2013 was last update to the website, but it seams that the website was 1st published in 1999
 
-@article{jpeg,
-  author = {Wallace, Gregory K.},
-  title = {The {JPEG} Still Picture Compression Standard},
+% needed to cite the data sets
+@inproceedings{mercat2020uvg,
+  title     = {{UVG} Dataset: 50/120fps {4K} Sequences for Video Codec Analysis and Development},
+  author    = {Mercat, Alexandre and Viitanen, Marko and Vanne, Jarno},
+  booktitle = {Proceedings of the ACM Multimedia Systems Conference (MMSys)},
+  year      = {2020}
+} % asked to cite for the usage of the UVG data set
+
+@article{wallace1992jpeg,
+  title   = {The {JPEG} Still Picture Compression Standard},
+  author  = {Wallace, Gregory K.},
   journal = {IEEE Transactions on Consumer Electronics},
-  volume = {38},
-  number = {1},
-  pages = {xviii--xxxiv},
-  year = {1992}
+  volume  = {38},
+  number  = {1},
+  pages   = {xviii--xxxiv},
+  year    = {1992}
+}
+ 
+@article{sullivan2012hevc,
+  title   = {Overview of the High Efficiency Video Coding ({HEVC}) Standard},
+  author  = {Sullivan, Gary J. and Ohm, Jens-Rainer and Han, Woo-Jin and Wiegand, Thomas},
+  journal = {IEEE Transactions on Circuits and Systems for Video Technology},
+  volume  = {22},
+  number  = {12},
+  pages   = {1649--1668},
+  year    = {2012}
 }
 
-@article{hevc,
-  author = {Sullivan, Gary J. and Ohm, Jens-Rainer and
-            Han, Woo-Jin and Wiegand, Thomas},
-  title = {Overview of the High Efficiency Video Coding
-           ({HEVC}) Standard},
-  journal = {IEEE Transactions on Circuits and Systems
-             for Video Technology},
-  volume = {22},
-  number = {12},
-  pages = {1649--1668},
-  year = {2012}
+% Supporting citation (not one of the 8 core papers): the sine-activation network used by COIN.
+@inproceedings{sitzmann2020siren,
+  title     = {Implicit Neural Representations with Periodic Activation Functions},
+  author    = {Sitzmann, Vincent and Martel, Julien N. P. and Bergman, Alexander W. and Lindell, David B. and Wetzstein, Gordon},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {33},
+  pages     = {7462--7473},
+  year      = {2020}
 }

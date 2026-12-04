@@ -1,0 +1,2 @@
+image,seed,width,bits,step,train_seconds,bpp,psnr_db
+kodim01,42,64,8,500,1.7811600000131875,0.23406982421875,20.092443678888422

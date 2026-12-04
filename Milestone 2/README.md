@@ -29,5 +29,15 @@ To regenerate audit CSVs and figures, put results_m2_full and results_hevc_m2 be
 
 These two scripts regenerate into review_images and regenerated_review respectively, so existing evidence is preserved. They require the complete original result folders. Neural fitting intentionally uses the evaluated image: this is an overfit codec, not supervised generalization.
 
-## Before submission
-Review and understand the technical draft. Confirm the individual contribution table with the team. Merge the existing M1 bibliography, retaining citation style. Include an accurate AI-assistance disclosure as required by the course. Upload code/results to your repository when ready; this package has not been pushed or submitted.
+## Neural follow-up experiments
+The time/seed study (`m2_time_seed.py`) was added to show how reconstruction quality changes with training time and how much results vary across random seeds. It reports PSNR after an actual quantize-and-decode round trip alongside training time, and produces time-versus-quality curves and a seed-stability summary.
+
+The SIREN study (`M2_SIREN.py`) tests whether a sine-activated coordinate network provides a useful alternative to the Fourier-feature MLP. Comparing both on the same images and seeds helps assess their rate/quality and training-time trade-offs. Its outputs include SIREN-versus-Fourier summaries and plots, plus a weight-precision sweep.
+
+Example full runs from this directory:
+
+    python -B m2_time_seed.py --dataset kodak_dataset --images 1 13 23 --seeds 42 43 44 --width 64 --bits 8 --steps 20000 --out time_seed/full_run
+    python -B M2_SIREN.py --dataset kodak_dataset --images 1 13 23 --seeds 42 43 44 --widths 71 --lrs 0.001 --steps 20000 --out SIREN/full_run --fourier-csv time_seed/full_run/time_seed_raw.csv --m2-csv neural_all.csv
+
+Both scripts save raw CSVs, summaries, tables, and plots under the directory supplied to `--out`. The SIREN run uses the time/seed CSV for its Fourier comparison; `--m2-csv` optionally adds the original M2 reference.
+
