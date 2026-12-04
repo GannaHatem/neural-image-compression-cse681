@@ -3,8 +3,14 @@
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb,graphicx,booktabs,enumitem,xcolor,caption}
 \usepackage[round]{natbib}
-\usepackage[colorlinks=true,urlcolor=blue,citecolor=blue]{hyperref}
+% \usepackage[colorlinks=true,urlcolor=blue,citecolor=blue]{hyperref}
+\usepackage[colorlinks=true,urlcolor=blue,citecolor=blue,linkcolor=blue]{hyperref}
+\usepackage{booktabs}
+\usepackage{float} % Required for [H]
+\usepackage{indentfirst}
+
 \title{Progress Report\\[4pt]\large Single-Image / Single-Video Overfit Neural Compression\\Implicit Neural Codec -- Project 3}
+
 \author{
 Ganna Hatem Deghady\\2500014
 \and
@@ -12,26 +18,34 @@ Gannah Mohamed Ghamry\\2501779
 \and
 Nour Ayman AbouElMakarem\\2501913
 }
+
 \date{Milestone 2 -- November 15, 2026\\CSE681 -- Digital Image Processing}
+
 \begin{document}
+
 \maketitle
+
 \begin{abstract}
-This milestone extends the single-image Fourier-feature network from Milestone 1 into a working image codec evaluated on all 24 original-resolution Kodak images. The implementation quantizes network parameters, writes packed weight files, and reconstructs images from those files without the source image or training checkpoint. Experiments cover three network widths and three weight precisions, together with reproduced JPEG and HEVC-intra baselines. At 8-bit precision, the neural models achieve mean RGB PSNR values of 22.73, 24.13, and 25.63 dB at 0.084, 0.234, and 0.784 bpp, respectively. HEVC-intra provides stronger preliminary rate-distortion performance; the main outcome is a reproducible measurement of the capacity, quantization, and CPU encoding-cost trade-offs of the simple implicit codec.
+This milestone extends the single-image Fourier-feature network from Milestone 1 into a working image codec evaluated on all 24 original-resolution Kodak images. The implementation quantizes network parameters, writes packed weight files, and reconstructs images from those files without the source image or training checkpoint. Experiments cover three network widths and three weight precisions, together with reproduced JPEG and HEVC-intra baselines. At 8-bit precision, the neural models achieve mean RGB PSNR values of 22.73, 24.13, and 25.63 dB at 0.084, 0.234, and 0.784 bpp, respectively. HEVC-intra provides stronger preliminary rate-distortion performance; the main outcome is a reproducible measurement of the capacity, quantization, and CPU encoding-cost trade-offs of the simple implicit codec. Follow-up experiments on three images show that quadrupling the fitting budget gains only 0.5--0.8 dB, that the Fourier-MLP's run-to-run variation is 0.04--0.10 dB, and that a parameter-matched SIREN is competitive at 5,000 steps but saturates earlier than the Fourier-MLP.
 \end{abstract}
+
 \section{Recap}
-We investigate compression by fitting a small coordinate network separately to each image and storing its parameters. The approach is inspired by COIN \citep{coin}, but uses a Fourier-feature ReLU MLP rather than the original sine-activation architecture. C3 \citep{c3} provides broader context for overfitted compression; the current implementation does not reproduce its hierarchical latents or learned entropy model. M1 demonstrated reconstruction on a resized image. M2 targets a real stored representation, all 24 Kodak images at their native dimensions, and a parameter-count sweep compared with JPEG and HEVC-intra. Video remains planned for M3.
-\paragraph{Code and reproducibility.}
-The source code, experimental results, and instructions
-for reproducing the experiments are available at:
+We investigate compression by fitting a small coordinate network separately to each image and storing its parameters. The approach is inspired by COIN \citep{dupont2021coin}, but uses a Fourier-feature ReLU MLP rather than the original sine-activation architecture; \textit{Section~\ref{sec:siren}} adds a parameter-matched sine-activation (SIREN) variant for direct comparison. C3 \citep{kim2024c3} provides broader context for overfitted compression; the current implementation does not reproduce its hierarchical latents or learned entropy model. M1 demonstrated reconstruction on a resized image. M2 targets a real stored representation, all 24 Kodak images at their native dimensions, and a parameter-count sweep compared with JPEG and HEVC-intra. Video remains planned for M3.
+\textbf{Code and reproducibility.}
+The source code, experimental results, and instructions for reproducing the experiments are available at: \\
 \url{https://github.com/GannaHatem/neural-image-compression-cse681}.
+
 \section{Implementation Status}
+
 \subsection{Baseline Reproduction}
 We evaluate on the Kodak image suite \citep{kodak},
-using JPEG \citep{jpeg} and HEVC-intra \citep{hevc}
+using JPEG \citep{wallace1992jpeg} and HEVC-intra \citep{sullivan2012hevc}
 as classical baselines.
 Both classical baselines use the same 8-bit RGB reference images as the neural experiments, without resizing or cropping. JPEG uses Pillow at qualities 1, 3, 5, 10, 20, 30, 50, 70, and 90 with chroma subsampling disabled. HEVC uses FFmpeg/libx265, the medium preset, yuv444p, and one intra-coded frame at CRF 10, 20, 30, 40, 45, and 51. The x265 settings specify keyint=1, min-keyint=1, scenecut=0, pools=4, and frame-threads=1. The FFmpeg version output is included in the package. HEVC is converted back to RGB before quality measurement; its RGB/YUV conversion is part of the baseline pipeline.
 
 JPEG rate counts the complete JPEG file. HEVC rate counts the raw HEVC stream, including parameter-set headers. Results comprise 216 JPEG records and 144 HEVC records.
+C3 reports Kodak RGB rate-distortion curves for BPG and VTM; our nearby points (HEVC-intra: 29.55 dB at 0.299 bpp; JPEG: 24.00 dB at 0.315 bpp) provide a qualitative cross-check, but the different codecs and operating points do not establish an exact numerical match \citep{kim2024c3}.
+
 \subsection{Our Method}
 For an image of dimensions $H\times W$, the network maps normalized coordinates $(x,y)\in[0,1]^2$ to RGB. For each coordinate component, the input features are $\sin(2^k\pi x)$ and $\cos(2^k\pi x)$, with $k=0,\ldots,7$, yielding 32 features. Three hidden ReLU layers of width $w$ precede a three-channel sigmoid output. Widths 32, 64, and 128 contain 3,267, 10,627, and 37,635 trainable parameters.
 
@@ -43,6 +57,26 @@ q=\operatorname{round}\left(\frac{\theta-\theta_{\min}}{\theta_{\max}-\theta_{\m
 \hat\theta=\theta_{\min}+\frac{q}{2^b-1}(\theta_{\max}-\theta_{\min}).
 \end{equation}
 Constant tensors are represented by zero symbols and the shared endpoint. Symbols are packed into $b$ bits each, with byte padding per tensor. A magic identifier, header length, and JSON metadata describe the architecture, image dimensions, tensor shapes, and endpoints. No entropy coding is applied. The decoder creates a fresh network from this metadata and reconstructed weights; it does not load a training checkpoint. Reconstruction is evaluated in chunks of 4,096 pixels and rounded/clipped to 8-bit RGB.
+\subsection{SIREN Variant and Follow-up Protocol}\label{sec:siren}
+To test whether COIN's sine activation matters, we added a SIREN \citep{sitzmann2020siren} codec with the same depth as the Fourier-MLP: three sine layers $\sin(\omega_0\,\cdot)$ with $\omega_0=30$ and width $w$, followed by a linear RGB output offset by 0.5. Coordinates lie in $[-1,1]^2$ and weights use the SIREN initialization. Width 71 has 10,653 parameters, within 0.3\% of the 10,627 of the width-64 Fourier-MLP, so both models cost the same stored-weight rate at a given precision (0.234 bpp at 8 bits); width 64 would have 8,707 parameters. Quantization and bit packing are identical to the scheme above, with a separate stream identifier.
+
+Both follow-up experiments \textit{(Sections~\ref{sec:budget} and~\ref{sec:siren-results})} use the M2 fitting protocol (Adam, 2,048 random pixel coordinates per step, constant learning rate) on kodim01, kodim13, and kodim23, the three images of the qualitative grid, with seeds 42, 43, and 44. Every reported PSNR comes from a full round trip: weights are quantized and packed into bytes, and a fresh network decodes them. Training time excludes these evaluations. The random-number state is saved and restored around each evaluation, so the model at step $k$ of a long run equals a $k$-step run with the same seed; one 20,000-step fit therefore yields every shorter budget. The follow-up runs used a different laptop from the M2 sweep: an Intel Core i7-1165G7 (4 cores, 8 threads) with 16 GB RAM, Python 3.11.9, PyTorch 2.7.1 and NumPy 2.4.4, running on the CPU with four threads. Their timings are therefore comparable with each other but not with the M2 times in \textit{Table 1}. their timings are comparable with each other but not necessarily with the M2 laptop times in \textit{Table ~\ref{tab:neural}}.
+
+The SIREN learning rate was chosen on kodim05, which is not among the evaluated images, with one seed and 10,000 steps \textit{(Table~\ref{tab:siren-lr})}. The three smallest rates agree within 0.04 dB at 5,000 steps, comparable to the run-to-run spread we measure later (0.02--0.18 dB), so we took the largest of them, $2\times10^{-4}$. This tuning is limited to one image, one seed, and 10,000 steps. \textit{Table~\ref{tab:siren-lr}} reports PSNR after real quantization, packing, and decoding, using kodim05, width 71, 8-bit weights, and seed 42.
+\begin{table}[H]
+    \centering
+    \caption{SIREN learning-rate selection.}
+    \label{tab:siren-lr}
+    \begin{tabular}{lrr}\toprule
+        Learning rate & PSNR@5000 (dB) & PSNR@10000 (dB)\\\midrule
+        $10^{-3}$ & 18.73 & 18.76\\
+        $5\times10^{-4}$ & 19.36 & 19.33\\
+        $2\times10^{-4}$ & 19.69 & 19.76\\
+        $10^{-4}$ & 19.67 & 19.63\\
+        $5\times10^{-5}$ & 19.65 & 19.77\\\bottomrule
+    \end{tabular}
+\end{table}
+
 \section{Preliminary Results}
 \subsection{Protocol and Validation}
 All images have 393,216 pixels (768$\times$512 or 512$\times$768). Metrics are
@@ -51,58 +85,70 @@ All images have 393,216 pixels (768$\times$512 or 512$\times$768). Metrics are
 \mathrm{PSNR}=10\log_{10}\frac{255^2}{\mathrm{MSE}_{RGB}}.
 \end{equation}
 MSE averages over all pixels and RGB channels. Tables and curves report the arithmetic mean of per-image PSNR and bpp. Native reference pixels agree between all three methods. All 576 records were checked against saved reconstructions and file sizes. Neural payload lengths were checked against their metadata. An independent NumPy decoder spot check on kodim01, width 64, 8-bit weights agreed with the PNG within one intensity level; approximately 0.000933\% of channel values differed. This spot check does not independently validate decoding of every stream.
-
+\clearpage
 Per-image optimization deliberately uses the evaluated image, so a conventional disjoint training/test split is not applicable. The architecture and budget are fixed across images for this sweep; results are preliminary benchmark measurements, not evidence of generalization to unseen images. Curves join sampled settings, and mean-rate points are not exact per-image matched-rate comparisons.
-\begin{table}[ht]
-\centering\caption{Neural codec on all 24 images, 5,000 steps per fit. Training time is shared across precisions for each image/width.}
-\begin{tabular}{rrrrr}\toprule
-Width & Weight bits & Mean bpp & Mean PSNR (dB) & Train/image (s)\\\midrule
-32 & 6 & 0.0675 & 22.20 & 19.07\\
-32 & 8 & 0.0842 & 22.73 & 19.07\\
-32 & 10 & 0.1009 & 22.77 & 19.07\\
-64 & 6 & 0.1799 & 23.47 & 28.24\\
-64 & 8 & 0.2340 & 24.13 & 28.24\\
-64 & 10 & 0.2881 & 24.16 & 28.24\\
-128 & 6 & 0.5923 & 24.98 & 52.89\\
-128 & 8 & 0.7838 & 25.63 & 52.89\\
-128 & 10 & 0.9753 & 25.69 & 52.89\\\bottomrule
-\end{tabular}
+The following table summarizes all 24 images at 5,000 steps per fit.
+\begin{table}[H]
+    \centering\caption{Neural-codec results.}\label{tab:neural}
+    \begin{tabular}{rrrrr}\toprule
+        Width & Weight bits & Mean bpp & Mean PSNR (dB) & Train/image (s)\\\midrule
+        32 & 6 & 0.0675 & 22.20 & 19.07\\
+        32 & 8 & 0.0842 & 22.73 & 19.07\\
+        32 & 10 & 0.1009 & 22.77 & 19.07\\
+        64 & 6 & 0.1799 & 23.47 & 28.24\\
+        64 & 8 & 0.2340 & 24.13 & 28.24\\
+        64 & 10 & 0.2881 & 24.16 & 28.24\\
+        128 & 6 & 0.5923 & 24.98 & 52.89\\
+        128 & 8 & 0.7838 & 25.63 & 52.89\\
+        128 & 10 & 0.9753 & 25.69 & 52.89\\\bottomrule
+    \end{tabular}
 \end{table}
-\begin{table}[ht]
-\centering\caption{Selected reproduced classical baseline points, averaged over the same 24 images. Settings are not rate-matched to the neural codec.}
-\begin{tabular}{llrr}\toprule
-Method & Setting & Mean bpp & Mean PSNR (dB)\\\midrule
-JPEG & Q=1 & 0.2667 & 21.55\\
-JPEG & Q=10 & 0.4246 & 26.94\\
-JPEG & Q=30 & 0.7843 & 30.91\\
-HEVC-intra & CRF=51 & 0.0875 & 24.41\\
-HEVC-intra & CRF=45 & 0.1610 & 26.93\\
-HEVC-intra & CRF=40 & 0.2994 & 29.55\\
-HEVC-intra & CRF=30 & 0.9267 & 35.51\\\bottomrule
-\end{tabular}
+
+Training time is shared across weight precisions for each image and width, since each fit is reused.
+The baseline table reports means over all 24 images and all tested settings; its settings are not rate-matched to the neural codec. JPEG time is measured in memory, while HEVC time includes FFmpeg process overhead.
+
+\begin{table}[H]
+    \centering
+    \caption{Classical-baseline results.}
+    \label{tab:baselines}
+    \begin{tabular}{llrrr}\toprule
+        Method & Setting & Mean bpp & Mean PSNR (dB) & Mean encode (s)\\\midrule
+        JPEG & Q=1  & 0.2667 & 21.55 & 0.0038\\
+        JPEG & Q=3  & 0.2754 & 21.76 & 0.0030\\
+        JPEG & Q=5  & 0.3152 & 24.00 & 0.0031\\
+        JPEG & Q=10 & 0.4246 & 26.94 & 0.0030\\
+        JPEG & Q=20 & 0.6180 & 29.51 & 0.0031\\
+        JPEG & Q=30 & 0.7843 & 30.91 & 0.0033\\
+        JPEG & Q=50 & 1.0614 & 32.68 & 0.0035\\
+        JPEG & Q=70 & 1.4473 & 34.54 & 0.0035\\
+        JPEG & Q=90 & 2.7990 & 39.16 & 0.0039\\\midrule
+        HEVC-intra & CRF=51 & 0.0875 & 24.41 & 0.207\\
+        HEVC-intra & CRF=45 & 0.1610 & 26.93 & 0.201\\
+        HEVC-intra & CRF=40 & 0.2994 & 29.55 & 0.217\\
+        HEVC-intra & CRF=30 & 0.9267 & 35.51 & 0.276\\
+        HEVC-intra & CRF=20 & 2.3483 & 41.71 & 0.347\\
+        HEVC-intra & CRF=10 & 4.9655 & 46.98 & 0.456\\\bottomrule
+    \end{tabular}
 \end{table}
-\begin{figure}[ht]\centering\includegraphics[width=\linewidth]{rd_all.pdf}
-\caption{Measured RD curves. Each point averages all 24 Kodak images. Neural curves vary weight precision within one width. Lines connect sampled operating points and do not imply exact matched-rate measurements.}\end{figure}
+\clearpage
+Each point in \textit{Figure~\ref{fig:rd-all}} averages results over all 24 Kodak images. Neural curves vary weight precision within each width; lines connect sampled operating points and are not exact matched-rate comparisons.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{rd_all.pdf}
+    \caption{Measured rate-distortion curves.}
+    \label{fig:rd-all}
+\end{figure}
+
 \subsection{Interpolated Matched-Rate Comparison}
 
-For each image and neural configuration, baseline RGB
-PSNR was linearly interpolated between measured baseline
-points at the neural codec's actual bitrate.
-No extrapolation was used. Configurations outside the
-measured baseline range were excluded, and the number
-of supported images is reported for each comparison.
-Positive PSNR differences favor the neural codec;
-negative differences favor the baseline.
+For each image and neural configuration, baseline RGB PSNR was linearly interpolated between measured baseline points at the neural codec's actual bitrate. No extrapolation was used. Configurations outside the measured baseline range were excluded, and the number of supported images is reported for each comparison. Means use only those supported images. $\Delta$PSNR is neural minus baseline: positive differences favor the neural codec, and negative differences favor the baseline.
 
+Table~\ref{tab:matched_bpp} summarizes the matched-rate $\Delta$PSNR and supported-image counts for JPEG and HEVC-intra.
 \input{matched_bpp_table}
-At width 64 with 10-bit weights, the neural codec
-exceeds interpolated JPEG PSNR by 1.06 dB on the
-21 supported images. However, HEVC-intra performs
-better on every evaluated neural configuration
-within the supported rate range. Coverage differs
-between configurations, so these averages must
-not be interpreted as comparisons over identical
-image subsets.
+
+At width 64 with 10-bit weights, the neural codec exceeds interpolated JPEG PSNR by 1.06 dB on the 21 supported images. However, HEVC-intra performs better on every evaluated neural configuration within the supported rate range. Coverage differs between configurations, so these averages must not be interpreted as comparisons over identical image subsets.
+
 \subsection{Findings}
 Increasing width improves reconstruction quality, but increases rate and fitting time. At 8 bits, moving from width 32 to 128 raises mean PSNR by 2.89 dB while raising mean bitrate from 0.0842 to 0.7838 bpp. The measured training total across the 72 fits is 40.08 minutes. Training must not be counted three times for the three weight precisions. Mean neural decoding times range from approximately 0.17 to 0.61 s across the settings.
 
@@ -110,72 +156,132 @@ Increasing precision from 8 to 10 bits improves mean PSNR by only 0.038, 0.033, 
 
 The widest 8-bit model reaches 25.63 dB at 0.7838 bpp, whereas JPEG Q=30 reaches 30.91 dB at 0.7843 bpp. These nearly equal mean rates show a substantial quality gap, although the rates differ on individual images. HEVC CRF=51 reaches 24.41 dB at 0.0875 bpp, compared with 22.73 dB at 0.0842 bpp for the smallest 8-bit model. Smaller neural models operate below the minimum measured JPEG rates on many images; claims of exact matched-rate superiority are therefore inappropriate there. The current simple codec does not establish superiority over the classical baselines.
 
-Timing protocols also differ: JPEG encoding is measured in memory, HEVC encoding includes FFmpeg process and file overhead, and neural encoding includes fitting plus weight serialization. These are practical pipeline timings rather than an isolated implementation-speed comparison.
-\begin{figure}[p]\centering\includegraphics[width=\linewidth]{examples_all.jpg}
-\caption{Three illustrative images (kodim01, kodim13, kodim23), comparing originals, JPEG, HEVC-intra, and the width-64/8-bit codec. Baselines use the nearest sampled rate to the neural rate for each image; actual bpp and PSNR are shown. Rates differ, so this grid is qualitative context rather than a strict equal-rate test.}\end{figure}
+Timing protocols also differ: JPEG encoding is measured in memory, HEVC encoding includes FFmpeg process and file overhead, and neural encoding includes fitting plus weight serialization. These are practical pipeline timings rather than an isolated implementation-speed comparison. Even so, the classical encoders are orders of magnitude faster than fitting: JPEG averages 3--4 ms and HEVC-intra 0.2--0.5 s per image \textit{(Table~\ref{tab:baselines})}, against 19--53 s per image for the neural fits \textit{(Table~\ref{tab:neural})}.
+
+\subsection{Training Budget and Seed Stability}\label{sec:budget}
+To test whether the fixed 5,000-step budget limits the Fourier-MLP, we refitted width 64 with 8-bit weights on kodim01, kodim13, and kodim23 for 20,000 steps with seeds 42, 43, and 44 (nine fits), evaluating at 500 to 20,000 steps. The seed-42 fits at 5,000 steps reproduce the M2 results to within 0.08 dB (21.86 vs.\ 21.90, 19.30 vs.\ 19.35, and 26.40 vs.\ 26.33 dB); we did not investigate the source of these small differences.
+
+Longer fitting helps, with diminishing returns \textit{(Figure~\ref{fig:psnr-time})}. From 5,000 to 20,000 steps, mean PSNR rises by 0.76, 0.50, and 0.54 dB on kodim01, kodim13, and kodim23, while training time grows 3.6--4.7 times (from about 27--35 s to 126--130 s). The last 5,000 steps (15,000 to 20,000) add only 0.07--0.12 dB, but the curves have not completely flattened at 20,000 steps. Run-to-run variation is small compared with the width effects in \textit{Table~\ref{tab:neural}}: the standard deviation at 5,000 steps is 0.04--0.10 dB \textit{(Table~\ref{tab:seeds})}. The exception is kodim23 at long budgets, where the three seeds diverge by about 1 dB at 20,000 steps (26.51--27.50 dB), so its late-budget results should be read as a range.
+The figure plots PSNR versus training time for the width-64 Fourier-MLP with 8-bit weights, decoded from packed bytes. Lines show the mean over seeds 42, 43, and 44; shaded bands show their minimum--maximum range. Stars mark the 5,000-step M2 budget. Training time excludes evaluation.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{psnr_vs_time.pdf}
+    \caption{Fourier-MLP quality versus training time.}
+    \label{fig:psnr-time}
+\end{figure}
+
+\textit{Table~\ref{tab:seeds} }reports width-64, 8-bit Fourier-MLP PSNR after real quantization and decoding at 5,000 steps. Its standard deviations are sample standard deviations across seeds 42, 43, and 44.
+
+\begin{table}[H]
+    \centering
+    \caption{Fourier-MLP seed stability.}
+    \label{tab:seeds}
+    \begin{tabular}{lrrrr}\toprule
+        Image & Seeds & Mean PSNR (dB) & Std (dB) & Min--max (dB)\\\midrule
+        kodim01 & 3 & 21.97 & 0.10 & 21.86--22.04\\
+        kodim13 & 3 & 19.34 & 0.04 & 19.30--19.36\\
+        kodim23 & 3 & 26.42 & 0.04 & 26.38--26.46\\\bottomrule
+    \end{tabular}
+\end{table}
+
+This bears on the open question about the fixed budget. At width 64 and 8 bits, the matched-rate gap to HEVC-intra is 4.56 dB (24-image mean, \textit{Table~\ref{tab:matched_bpp}}), whereas quadrupling the budget recovers at most 0.8 dB on the three images tested. Additional steps alone are therefore unlikely to close the gap at this width. Width 128 and budgets beyond 20,000 steps were not tested, so this conclusion is limited to the configuration measured.
+
+\subsection{SIREN versus Fourier-MLP}\label{sec:siren-results}
+\textit{Figure~\ref{fig:siren-fourier}} and \textit{Table~\ref{tab:siren-vs-fourier}} compare the parameter-matched models (SIREN width 71, learning rate $2\times10^{-4}$; Fourier-MLP width 64) with 8-bit weights. At 5,000 steps the mean PSNR is 22.27 dB for SIREN and 22.57 dB for the Fourier-MLP. SIREN is 1.04 dB lower on kodim01 and within 0.1 dB on kodim13 and kodim23, differences of the size of the seed spread. SIREN learns faster in the first seconds on kodim13 and kodim23, but then saturates: from 5,000 to 20,000 steps it gains 0.02--0.11 dB, against 0.5--0.8 dB for the Fourier-MLP. At 20,000 steps the Fourier-MLP is ahead on all three images (mean 23.17 vs.\ 22.34 dB).
+The figure plots PSNR versus training time for SIREN (solid, width 71) and Fourier-MLP (dashed, width 64), using 8-bit weights decoded from packed bytes. Lines show the mean over three seeds, shaded bands their minimum--maximum range, and stars the 5,000-step M2 budget. Training time excludes evaluation.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{siren_vs_fourier.pdf}
+    \caption{SIREN and Fourier-MLP training curves.}
+    \label{fig:siren-fourier}
+\end{figure}
+
+\textit{Table~\ref{tab:siren-vs-fourier}} reports 8-bit full-round-trip results for the parameter-matched models (SIREN width 71, chosen to match the Fourier-MLP's parameter count, with learning rate $2\times10^{-4}$; Fourier-MLP width 64). PSNR values are means with sample standard deviations over seeds 42, 43, and 44.
+
+\begin{table}[H]
+    \centering
+    \caption{SIREN and Fourier-MLP comparison.}
+    \label{tab:siren-vs-fourier}
+    \begin{tabular}{llrrrr}\toprule
+        Image & Model & Params & bpp & PSNR@5000 & PSNR@20000\\\midrule
+        kodim01 & Fourier-MLP w64 & 10,627 & 0.234 & 21.97$\pm$0.10 & 22.73\\
+        kodim01 & SIREN w71 & 10,653 & 0.234 & 20.93$\pm$0.08 & 21.04\\
+        \addlinespace
+        kodim13 & Fourier-MLP w64 & 10,627 & 0.234 & 19.34$\pm$0.04 & 19.83\\
+        kodim13 & SIREN w71 & 10,653 & 0.234 & 19.38$\pm$0.02 & 19.47\\
+        \addlinespace
+        kodim23 & Fourier-MLP w64 & 10,627 & 0.234 & 26.41$\pm$0.04 & 26.96\\
+        kodim23 & SIREN w71 & 10,653 & 0.234 & 26.49$\pm$0.18 & 26.51\\\bottomrule
+    \end{tabular}
+\end{table}
+
+SIREN is far more sensitive to weight precision (\textit{Table~\ref{tab:siren-bits}}). Going from 8 to 10 bits gains 0.40 dB at 5,000 steps and 0.70 dB at 20,000 steps, against 0.04 dB for the Fourier-MLP on the same images; 12 bits adds under 0.05 dB. Six-bit SIREN weights lose 3.2 dB relative to 8 bits at 5,000 steps (and 4.0 dB at 20,000 steps), while the Fourier-MLP loses about 0.5 dB. We did not investigate the cause. At the same rate of about 0.289 bpp, SIREN at 10 bits (22.67 dB) and the Fourier-MLP at 10 bits (22.57 dB) agree within 0.1 dB at 5,000 steps. The Fourier-MLP was not measured at 10 bits for 20,000 steps, so no comparison is made there.
+The table gives PSNR after real quantization and decoding, averaged over kodim01, kodim13, and kodim23. SIREN uses width 71 and averages over three seeds at 5,000 and 20,000 steps. Fourier-MLP uses width 64 and the single-seed M2 fits at 5,000 steps; this gives 22.53 dB at 8 bits, versus the 22.57 dB three-seed mean in \textit{Table~\ref{tab:siren-vs-fourier}}.
+
+\begin{table}[H]
+    \centering
+    \caption{Weight-precision comparison.}
+    \label{tab:siren-bits}
+    \begin{tabular}{rrrrrr}\toprule
+        Bits & SIREN bpp & SIREN@5000 & SIREN@20000 & Fourier bpp & Fourier@5000\\\midrule
+        6 & 0.180 & 19.07 & 18.37 & 0.180 & 22.05\\
+        8 & 0.234 & 22.27 & 22.34 & 0.234 & 22.53\\
+        10 & 0.289 & 22.67 & 23.04 & 0.288 & 22.57\\
+        12 & 0.343 & 22.70 & 23.08 & -- & --\\\bottomrule
+    \end{tabular}
+\end{table}
+
+In this parameter-matched, CPU-scale setting, the sine-activation network did not improve on the Fourier-feature MLP at the budgets tested: it is competitive early and saturates sooner. This is not a general statement about SIREN. The learning rate was tuned on one image and one seed up to 10,000 steps, no learning-rate schedule was used, only one width was tested, and COIN's own results rely on much longer training.
+The grid in \textit{Figure~\ref{fig:examples}} shows kodim01, kodim13, and kodim23 alongside their originals, JPEG, HEVC-intra, and the width-64/8-bit codec. Baselines use the nearest sampled rate to the neural rate; actual bpp and PSNR are shown. Because the rates differ, the grid is qualitative context rather than a strict equal-rate test.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{examples_all.jpg}
+    \caption{Illustrative image reconstructions.}
+    \label{fig:examples}
+\end{figure}
+\clearpage
 \section{Challenges \& Deviations from the M1 Plan}
 The full-resolution sweep and real encode/decode path are complete. The batch size was reduced from 4,096 to 2,048 to suit the CPU laptop. The weight format uses descriptive JSON metadata rather than the compact fixed-header estimate proposed in M1; all actual overhead is counted. Additional low-quality JPEG points and high-CRF HEVC points extend baseline coverage. The former estimated weight bpp is no longer used as a measured rate.
 
-The principal limitation is weak rate-distortion performance at larger widths under the fixed 5,000-step budget. Insufficient fitting time and the restricted coordinate-MLP representation are plausible explanations, but the present experiment does not isolate their individual effects. No claim is made that additional steps alone will close the gap. Entropy coding, video, and a systematic training-budget ablation remain unimplemented.
-\clearpage
+The principal limitation is weak rate-distortion performance under the fixed 5,000-step budget. The follow-up study narrows the explanation without settling it. For the width-64 Fourier-MLP on three images, quadrupling the budget to 20,000 steps gains only about 0.5--0.8 dB \textit{(Section~\ref{sec:budget})}, against a matched-rate gap to HEVC-intra of 4.56 dB, so extra training alone is unlikely to close it at this width. A parameter-matched SIREN did not improve on the Fourier-MLP at the budgets tested \textit{(Section~\ref{sec:siren-results})}, so the activation function alone does not explain the gap either. Larger widths, budgets beyond 20,000 steps, and learning-rate schedules were not tested, and the follow-up experiments cover three images (kodim01, kodim13, kodim23) rather than all 24. The SIREN learning rate was tuned on a fourth image (kodim05). Entropy coding and video remain unimplemented.
+% \clearpage
 \section{Updated Work Breakdown \& MVP Status}
-The M1 minimum-viable image-codec deliverable has been
-reached. The codec quantizes and stores network weights,
-decodes the resulting files without the original image,
-and evaluates all 24 Kodak images against JPEG and
-HEVC-intra. The video extension remains planned for
-Milestone 3.
+The M1 minimum-viable image-codec deliverable has been reached. The codec quantizes and stores network weights, decodes the resulting files without the original image, and evaluates all 24 Kodak images against JPEG and HEVC-intra. The video extension remains planned for Milestone 3. M2 also includes a three-image training-budget and seed-stability study and a parameter-matched SIREN comparison.
 
-\begin{itemize}
-    \begin{table}[htbp]
-\centering
-\small
-\caption{Updated milestone task allocation.}
-\label{tab:tasks}
-\begin{tabular}{@{}p{0.13\linewidth}
-                  p{0.26\linewidth}
-                  p{0.26\linewidth}
-                  p{0.26\linewidth}@{}}
-\toprule
-\textbf{Milestone} &
-\textbf{Ganna Hatem} &
-\textbf{Gannah Ghamry} &
-\textbf{Nour Ayman} \\
-\midrule
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Updated milestone task allocation.}
+    \label{tab:tasks}
+    \begin{tabular}{@{}p{0.13\linewidth}
+                    p{0.26\linewidth}
+                    p{0.26\linewidth}
+                    p{0.26\linewidth}@{}}
+    \toprule
+        \textbf{Milestone} &
+        \textbf{Ganna Hatem} &
+        \textbf{Gannah Ghamry} &
+        \textbf{Nour Ayman} \\
+    \midrule
 
-M2 completed &
-Co-led implementation and experiments; prepared data,
-ran baselines, and checked reconstructed images. &
-Co-led implementation and experiments; ran neural-codec
-experiments and reviewed quality and bitrate results. &
-Reviewed the report, cross-checked tables against CSV
-results, and checked references. \\
+        M2 completed & Co-led implementation and experiments; prepared data, ran baselines, and checked reconstructed images. & Co-led implementation and experiments; ran neural-codec experiments and reviewed quality and bitrate results. & Extended the classical-baseline table to all settings with encode times; ran the training-budget, seed-stability, and SIREN follow-up experiments; reviewed the report, cross-checked tables against CSV results, and checked references. \\
 
-\addlinespace
-M3 planned &
-Prepare the UVG video patch and run the classical
-video baseline. &
-Evaluate video reconstruction quality, bitrate,
-and timing; prepare comparison plots. &
-Lead the video-codec extension and investigate
-parameter entropy coding, with team support. \\
+    \addlinespace
+        M3 planned & Prepare the UVG video patch and run the classical video baseline. & Evaluate video reconstruction quality, bitrate, and timing; prepare comparison plots. & Lead the video-codec extension and investigate parameter entropy coding, with team support. \\
 
-\bottomrule
-\end{tabular}
+    \bottomrule
+    \end{tabular}
 \end{table}
-\end{itemize}
-Ganna and Gannah shared the main implementation and
-experimental workload. The team reviewed the final
-Milestone 2 deliverables together.
+
+Ganna and Gannah shared the main implementation and experimental workload of the Fourier part. While Nour did the  main implementation and experimental workload of the SIREN and Training Budget and Seed Stability part. The team reviewed the final Milestone 2 deliverables together.
 
 \section{Next Steps}
-First, fix a small development subset and compare longer fitting budgets to measure whether training time improves the neural RD curve. Second, evaluate a lossless compressor on the packed parameter payload and count all resulting overhead. Third, implement the M1 video plan: a coordinate network using $(x,y,t)$ for a 30-frame, 180$\times$240 HoneyBee patch, with a reproduced HEVC video baseline. Finally, document failures, verify standalone decoding, and prepare the M3 demonstration. Any expanded experiment should preserve this M2 run as the original fixed-budget comparison.
-\paragraph{AI assistance and team review.} 
-AI tools assisted with code scaffolding, debugging,
-metric checking, and report drafting. The team executed
-the experiments locally. The reported numerical results
-were calculated from the resulting files and reconstructed
-images.
+First, extend the follow-up experiments beyond their three-image, single-width scope: other widths, a learning-rate schedule, and budgets beyond 20,000 steps, for both the Fourier-MLP and SIREN. Second, evaluate a lossless compressor on the packed parameter payload and count all resulting overhead. Third, implement the M1 video plan: a coordinate network using $(x,y,t)$ for a 30-frame, 180$\times$240 HoneyBee patch, with a reproduced HEVC video baseline. Finally, document failures, verify standalone decoding, and prepare the M3 demonstration. Any expanded experiment should preserve this M2 run as the original fixed-budget comparison.
+\\
+\textbf{AI assistance and team review.} 
+AI tools assisted with code scaffolding, debugging, metric checking, the follow-up experiment scripts (\texttt{m2\_time\_seed.py}, \texttt{m2\_siren.py}), and report drafting. The team executed the experiments locally. The reported numerical results were calculated from the resulting files and reconstructed images.
 
 \bibliographystyle{unsrtnat}
 \bibliography{references}
