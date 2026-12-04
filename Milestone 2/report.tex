@@ -19,7 +19,7 @@ Gannah Mohamed Ghamry\\2501779
 Nour Ayman AbouElMakarem\\2501913
 }
 
-\date{Milestone 2 -- November 15, 2026\\CSE681 -- Digital Image Processing}
+\date{Milestone 2 -- December 4th, 2026\\CSE681 -- Digital Image Processing}
 
 \begin{document}
 
@@ -57,6 +57,7 @@ q=\operatorname{round}\left(\frac{\theta-\theta_{\min}}{\theta_{\max}-\theta_{\m
 \hat\theta=\theta_{\min}+\frac{q}{2^b-1}(\theta_{\max}-\theta_{\min}).
 \end{equation}
 Constant tensors are represented by zero symbols and the shared endpoint. Symbols are packed into $b$ bits each, with byte padding per tensor. A magic identifier, header length, and JSON metadata describe the architecture, image dimensions, tensor shapes, and endpoints. No entropy coding is applied. The decoder creates a fresh network from this metadata and reconstructed weights; it does not load a training checkpoint. Reconstruction is evaluated in chunks of 4,096 pixels and rounded/clipped to 8-bit RGB.
+
 \subsection{SIREN Variant and Follow-up Protocol}\label{sec:siren}
 To test whether COIN's sine activation matters, we added a SIREN \citep{sitzmann2020siren} codec with the same depth as the Fourier-MLP: three sine layers $\sin(\omega_0\,\cdot)$ with $\omega_0=30$ and width $w$, followed by a linear RGB output offset by 0.5. Coordinates lie in $[-1,1]^2$ and weights use the SIREN initialization. Width 71 has 10,653 parameters, within 0.3\% of the 10,627 of the width-64 Fourier-MLP, so both models cost the same stored-weight rate at a given precision (0.234 bpp at 8 bits); width 64 would have 8,707 parameters. Quantization and bit packing are identical to the scheme above, with a separate stream identifier.
 
@@ -280,8 +281,8 @@ Ganna and Gannah shared the main implementation and experimental workload of the
 \section{Next Steps}
 First, extend the follow-up experiments beyond their three-image, single-width scope: other widths, a learning-rate schedule, and budgets beyond 20,000 steps, for both the Fourier-MLP and SIREN. Second, evaluate a lossless compressor on the packed parameter payload and count all resulting overhead. Third, implement the M1 video plan: a coordinate network using $(x,y,t)$ for a 30-frame, 180$\times$240 HoneyBee patch, with a reproduced HEVC video baseline. Finally, document failures, verify standalone decoding, and prepare the M3 demonstration. Any expanded experiment should preserve this M2 run as the original fixed-budget comparison.
 \\
-\textbf{AI assistance and team review.} 
-AI tools assisted with code scaffolding, debugging, metric checking, the follow-up experiment scripts (\texttt{m2\_time\_seed.py}, \texttt{m2\_siren.py}), and report drafting. The team executed the experiments locally. The reported numerical results were calculated from the resulting files and reconstructed images.
+\section*{Disclosure}
+\textbf{AI assistance and team review:} AI tools assisted with code scaffolding, debugging, metric checking, the follow-up experiment scripts (\texttt{m2\_time\_seed.py}, \texttt{m2\_siren.py}), and report drafting. The team executed the experiments locally. The reported numerical results were calculated from the resulting files and reconstructed images.
 
 \bibliographystyle{unsrtnat}
 \bibliography{references}
