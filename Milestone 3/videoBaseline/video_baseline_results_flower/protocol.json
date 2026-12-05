@@ -1,0 +1,11 @@
+{
+  "source": "HoneyBee.yuv",
+  "frames": 30,
+  "height": 180,
+  "width": 240,
+  "crop_x": 840,
+  "crop_y": 450,
+  "fps": 120,
+  "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "x265": "preset=medium pix_fmt=yuv444p bframes=0 keyint=30 min-keyint=30 scenecut=0 pools=4 frame-threads=1"
+}
