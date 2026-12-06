@@ -3,16 +3,28 @@
 
 Quick round-trip smoke test:
   python video_codec.py --widths 8 --bits 8 --steps 2 --batch 32 --threads 1 --out smoke
-  python video_codec.py --decode smoke/width8_8bit.vnr --decoded-out smoke/decoded.npy
+  python video_codec.py --decode smoke/w8_b8_lr0.0002_s42.vnr --decoded-out smoke/decoded.npy
 
-Full CPU sweep:
-  python video_codec.py --widths 32 64 128 --bits 6 8 10 --steps 5000 --seed 42 \
+Full CPU sweep (defaults: bits 6 8 10 12, learning rate 2e-4, seed 42):
+  python video_codec.py --widths 32 64 128 --steps 5000 --seeds 42 43 44 \
       --threads 4 --out video_codec_results
+
+Learning-rate check on this patch (the 2e-4 default comes from the M2 image study):
+  python video_codec.py --widths 64 --bits 8 --learning-rates 2e-4 5e-4 1e-3 \
+      --out video_lr_check
+
+Bitstream formats
+  VNR2 (default, --header compact): 82-byte fixed header, then packed tensors.
+        Tensor shapes and payload sizes are derived from the stored width, so
+        no names, shapes, seed, steps or fps are stored.
+  VNR1 (--header json): the original JSON header (about 1 KB). Still decodable.
 """
 import argparse
 import csv
 import json
 import math
+import os
+import platform
 import struct
 import time
 from pathlib import Path
@@ -26,12 +38,17 @@ HERE = Path(__file__).resolve().parent
 DEFAULT_REFERENCE = (
     HERE.parent / "videoBaseline" / "video_baseline_results" / "ref_rgb.npy"
 )
-MAGIC = b"VNR1"
+MAGIC_JSON = b"VNR1"
+MAGIC_COMPACT = b"VNR2"
+ARCH_SIREN3 = 1
+# arch id, bits, hidden width, frames, height, width in pixels, w0
+COMPACT_FIXED = struct.Struct("<BBHHHHf")
 COORDINATE_CONVENTION = "x,y,t normalized to [-1,1]"
 W0 = 30.0
 CSV_FIELDS = [
-    "width", "bits", "steps", "seed", "training_seconds", "encode_seconds",
-    "decode_seconds", "file_bytes", "bpp", "psnr_db", "psnr_mean_frame_db",
+    "width", "bits", "steps", "seed", "learning_rate", "header_format", "params",
+    "training_seconds", "training_cpu_seconds", "encode_seconds", "decode_seconds",
+    "file_bytes", "header_bytes", "bpp", "psnr_db", "psnr_mean_frame_db",
 ]
 
 
@@ -54,6 +71,16 @@ class VideoSiren(nn.Module):
         x = torch.sin(self.w0 * self.l2(x))
         x = torch.sin(self.w0 * self.l3(x))
         return self.out(x) + 0.5
+
+
+def tensor_layout(width: int) -> list[tuple[str, tuple[int, ...]]]:
+    """Parameter names and shapes, in storage order, for a given hidden width."""
+    return [
+        ("l1.weight", (width, 3)), ("l1.bias", (width,)),
+        ("l2.weight", (width, width)), ("l2.bias", (width,)),
+        ("l3.weight", (width, width)), ("l3.bias", (width,)),
+        ("out.weight", (3, width)), ("out.bias", (3,)),
+    ]
 
 
 def coordinates(indices: torch.Tensor, width: int, height: int, frames: int) -> torch.Tensor:
@@ -88,6 +115,7 @@ def reconstruct(model: VideoSiren, width: int, height: int, frames: int) -> np.n
 
 
 def psnr(reference: np.ndarray, decoded: np.ndarray) -> tuple[float, float]:
+    """Return (volume PSNR, mean of per-frame PSNR), both on uint8 RGB."""
     error = (decoded.astype(np.float64) - reference.astype(np.float64)) ** 2
     mse = float(error.mean())
     volume_psnr = float("inf") if mse == 0 else 10 * math.log10(255**2 / mse)
@@ -133,43 +161,105 @@ def write_bitstream(
     bits: int,
     seed: int,
     steps: int,
+    header_format: str = "compact",
 ) -> None:
-    header = {
-        "version": 1,
-        "architecture": "siren-3-hidden-layers",
-        "width": model.l1.out_features,
-        "w0": model.w0,
-        "frames": frames,
-        "height": height,
-        "width_pixels": width,
-        "fps": fps,
-        "bits": bits,
-        "seed": seed,
-        "steps": steps,
-        "coordinate_convention": COORDINATE_CONVENTION,
-        "tensors": [],
-    }
-    payload = bytearray()
+    packed = []
     for name, parameter in model.named_parameters():
-        lo, hi, packed = pack_tensor(parameter.detach().cpu().numpy(), bits)
-        header["tensors"].append(
-            {
-                "name": name,
-                "shape": list(parameter.shape),
-                "lo": lo,
-                "hi": hi,
-                "bytes": len(packed),
-            }
+        lo, hi, data = pack_tensor(parameter.detach().cpu().numpy(), bits)
+        packed.append((name, list(parameter.shape), lo, hi, data))
+    hidden = model.l1.out_features
+    if [p[0] for p in packed] != [n for n, _ in tensor_layout(hidden)]:
+        raise RuntimeError("Parameter order does not match tensor_layout")
+
+    if header_format == "json":
+        header = {
+            "version": 1,
+            "architecture": "siren-3-hidden-layers",
+            "width": hidden,
+            "w0": model.w0,
+            "frames": frames,
+            "height": height,
+            "width_pixels": width,
+            "fps": fps,
+            "bits": bits,
+            "seed": seed,
+            "steps": steps,
+            "coordinate_convention": COORDINATE_CONVENTION,
+            "tensors": [
+                {"name": n, "shape": s, "lo": lo, "hi": hi, "bytes": len(d)}
+                for n, s, lo, hi, d in packed
+            ],
+        }
+        header_bytes = json.dumps(header, separators=(",", ":")).encode("utf-8")
+        blob = MAGIC_JSON + struct.pack("<I", len(header_bytes)) + header_bytes
+    elif header_format == "compact":
+        if max(hidden, frames, height, width) > 0xFFFF:
+            raise ValueError("Dimensions exceed the 16-bit fields of the compact header")
+        blob = MAGIC_COMPACT + COMPACT_FIXED.pack(
+            ARCH_SIREN3, bits, hidden, frames, height, width, model.w0
         )
-        payload.extend(packed)
-    header_bytes = json.dumps(header, separators=(",", ":")).encode("utf-8")
-    path.write_bytes(MAGIC + struct.pack("<I", len(header_bytes)) + header_bytes + payload)
+        for _, _, lo, hi, _ in packed:
+            blob += struct.pack("<ff", lo, hi)  # float32 endpoints are exact here
+    else:
+        raise ValueError(f"Unknown header format: {header_format}")
+    path.write_bytes(blob + b"".join(p[4] for p in packed))
 
 
-def read_bitstream(path: Path) -> tuple[VideoSiren, dict]:
-    raw = path.read_bytes()
-    if len(raw) < 8 or raw[:4] != MAGIC:
-        raise ValueError("Not a VNR1 video bitstream")
+def _fill_model(model: VideoSiren, tensors: list, raw: bytes, pos: int, bits: int) -> None:
+    """tensors: (name, shape, lo, hi, payload_bytes) in storage order."""
+    parameters = dict(model.named_parameters())
+    seen = set()
+    with torch.no_grad():
+        for name, shape, lo, hi, size in tensors:
+            if name not in parameters or name in seen:
+                raise ValueError(f"Unexpected or duplicate tensor: {name}")
+            parameter = parameters[name]
+            shape = tuple(int(d) for d in shape)
+            if shape != tuple(parameter.shape):
+                raise ValueError(f"Tensor shape mismatch for {name}")
+            if size < 0 or pos + size > len(raw):
+                raise ValueError(f"Truncated tensor payload for {name}")
+            count = int(np.prod(shape))
+            values = unpack_tensor(raw[pos : pos + size], count, bits, lo, hi)
+            parameter.copy_(torch.from_numpy(values.reshape(shape).astype(np.float32)))
+            pos += size
+            seen.add(name)
+    if seen != set(parameters) or pos != len(raw):
+        raise ValueError("Bitstream tensor list or payload length is invalid")
+
+
+def _read_compact(raw: bytes) -> tuple[VideoSiren, dict]:
+    fixed_end = 4 + COMPACT_FIXED.size
+    if len(raw) < fixed_end:
+        raise ValueError("Truncated bitstream header")
+    arch, bits, hidden, frames, height, width_px, w0 = COMPACT_FIXED.unpack_from(raw, 4)
+    if arch != ARCH_SIREN3:
+        raise ValueError("Unsupported architecture id")
+    if not 1 <= bits <= 16:
+        raise ValueError("Unsupported weight precision")
+    if min(hidden, frames, height, width_px) < 1:
+        raise ValueError("Invalid dimensions in header")
+    layout = tensor_layout(hidden)
+    payload_start = fixed_end + 8 * len(layout)
+    if payload_start > len(raw):
+        raise ValueError("Truncated bitstream header")
+    tensors = []
+    for i, (name, shape) in enumerate(layout):
+        lo, hi = struct.unpack_from("<ff", raw, fixed_end + 8 * i)
+        tensors.append((name, shape, lo, hi, (int(np.prod(shape)) * bits + 7) // 8))
+    model = VideoSiren(hidden, w0)
+    _fill_model(model, tensors, raw, payload_start, bits)
+    meta = {
+        "format": "compact", "width": hidden, "w0": w0, "frames": frames,
+        "height": height, "width_pixels": width_px, "bits": bits,
+        "header_bytes": payload_start,
+    }
+    return model.eval(), meta
+
+
+def _read_json(raw: bytes) -> tuple[VideoSiren, dict]:
+    if len(raw) < 8:
+        raise ValueError("Truncated bitstream header")
     header_size = struct.unpack("<I", raw[4:8])[0]
     payload_start = 8 + header_size
     if payload_start > len(raw):
@@ -184,31 +274,25 @@ def read_bitstream(path: Path) -> tuple[VideoSiren, dict]:
     bits = int(meta["bits"])
     if not 1 <= bits <= 16:
         raise ValueError("Unsupported weight precision")
-
     model = VideoSiren(int(meta["width"]), float(meta["w0"]))
-    parameters = dict(model.named_parameters())
-    pos = payload_start
-    seen = set()
-    with torch.no_grad():
-        for tensor in meta["tensors"]:
-            name = tensor["name"]
-            if name not in parameters or name in seen:
-                raise ValueError(f"Unexpected or duplicate tensor: {name}")
-            parameter = parameters[name]
-            shape = tuple(int(dimension) for dimension in tensor["shape"])
-            if shape != tuple(parameter.shape):
-                raise ValueError(f"Tensor shape mismatch for {name}")
-            size = int(tensor["bytes"])
-            if size < 0 or pos + size > len(raw):
-                raise ValueError(f"Truncated tensor payload for {name}")
-            count = int(np.prod(shape))
-            values = unpack_tensor(raw[pos : pos + size], count, bits, float(tensor["lo"]), float(tensor["hi"]))
-            parameter.copy_(torch.from_numpy(values.reshape(shape).astype(np.float32)))
-            pos += size
-            seen.add(name)
-    if seen != set(parameters) or pos != len(raw):
-        raise ValueError("Bitstream tensor list or payload length is invalid")
+    tensors = [
+        (t["name"], t["shape"], float(t["lo"]), float(t["hi"]), int(t["bytes"]))
+        for t in meta["tensors"]
+    ]
+    _fill_model(model, tensors, raw, payload_start, bits)
+    meta["format"] = "json"
+    meta["header_bytes"] = payload_start
     return model.eval(), meta
+
+
+def read_bitstream(path: Path) -> tuple[VideoSiren, dict]:
+    raw = path.read_bytes()
+    magic = raw[:4]
+    if magic == MAGIC_COMPACT:
+        return _read_compact(raw)
+    if magic == MAGIC_JSON:
+        return _read_json(raw)
+    raise ValueError("Not a VNR1/VNR2 video bitstream")
 
 
 def load_reference(path: Path) -> np.ndarray:
@@ -230,6 +314,8 @@ def train(args: argparse.Namespace) -> None:
     frames, height, width, _ = reference.shape
     pixels = torch.from_numpy(reference.copy()).float().reshape(-1, 3) / 255.0
     args.out.mkdir(parents=True, exist_ok=True)
+    protocol = read_protocol(args.reference)
+    fps = int(protocol["fps"])
     config = {
         "reference": str(args.reference.resolve()),
         "reference_shape": list(reference.shape),
@@ -237,77 +323,95 @@ def train(args: argparse.Namespace) -> None:
         "w0": W0,
         "coordinate_convention": COORDINATE_CONVENTION,
         "optimizer": "Adam",
-        "learning_rate": args.learning_rate,
+        "learning_rates": args.learning_rates,
         "steps": args.steps,
         "batch_size": args.batch,
-        "seed": args.seed,
+        "seeds": args.seeds,
         "widths": args.widths,
         "bits": args.bits,
+        "header_format": args.header,
         "torch": torch.__version__,
         "threads": args.threads,
         "device": "cpu",
-        "psnr": "RGB uint8; volume MSE over all frames, pixels, and channels",
+        "cpu_count": os.cpu_count(),
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "psnr": "RGB uint8; psnr_db = volume MSE over all frames, pixels and channels; "
+                "psnr_mean_frame_db = mean of per-frame PSNR",
+        "bpp": "8 * file_bytes (header included) / (frames * height * width)",
+        "reference_protocol": protocol,
     }
-    protocol = read_protocol(args.reference)
-    fps = int(protocol["fps"])
-    config["reference_protocol"] = protocol
     (args.out / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
-    rows = []
-
-    for width_sweep in args.widths:
-        torch.manual_seed(args.seed)
-        model = VideoSiren(width_sweep)
-        optimizer = torch.optim.Adam(model.parameters(), lr=args.learning_rate)
-        start = time.perf_counter()
-        for step in range(1, args.steps + 1):
-            indices = torch.randint(0, pixels.shape[0], (args.batch,))
-            predicted = model(coordinates(indices, width, height, frames))
-            loss = (predicted - pixels[indices]).square().mean()
-            optimizer.zero_grad(set_to_none=True)
-            loss.backward()
-            optimizer.step()
-            if step == 1 or step % args.log_every == 0 or step == args.steps:
-                print(
-                    f"width={width_sweep} step={step}/{args.steps} "
-                    f"batch_mse={loss.item():.6f} elapsed={time.perf_counter() - start:.1f}s",
-                    flush=True,
-                )
-        training_seconds = time.perf_counter() - start
-
-        for bits in args.bits:
-            bitstream = args.out / f"width{width_sweep}_{bits}bit.vnr"
-            encode_start = time.perf_counter()
-            write_bitstream(model, bitstream, frames, height, width, fps, bits, args.seed, args.steps)
-            encode_seconds = time.perf_counter() - encode_start
-
-            decode_start = time.perf_counter()
-            decoded_model, meta = read_bitstream(bitstream)
-            decoded = reconstruct(
-                decoded_model, int(meta["width_pixels"]), int(meta["height"]), int(meta["frames"])
-            )
-            decode_seconds = time.perf_counter() - decode_start
-            volume_psnr, mean_frame_psnr = psnr(reference, decoded)
-            file_bytes = bitstream.stat().st_size
-            row = {
-                "width": width_sweep,
-                "bits": bits,
-                "steps": args.steps,
-                "seed": args.seed,
-                "training_seconds": f"{training_seconds:.6f}",
-                "encode_seconds": f"{encode_seconds:.6f}",
-                "decode_seconds": f"{decode_seconds:.6f}",
-                "file_bytes": file_bytes,
-                "bpp": f"{8 * file_bytes / (frames * height * width):.9f}",
-                "psnr_db": f"{volume_psnr:.6f}",
-                "psnr_mean_frame_db": f"{mean_frame_psnr:.6f}",
-            }
-            rows.append(row)
-            print(row, flush=True)
 
     with (args.out / "results.csv").open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=CSV_FIELDS)
         writer.writeheader()
-        writer.writerows(rows)
+        file.flush()
+        for lr in args.learning_rates:
+            for seed in args.seeds:
+                for width_sweep in args.widths:
+                    torch.manual_seed(seed)
+                    model = VideoSiren(width_sweep)
+                    params = sum(p.numel() for p in model.parameters())
+                    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+                    start = time.perf_counter()
+                    cpu_start = time.process_time()
+                    for step in range(1, args.steps + 1):
+                        indices = torch.randint(0, pixels.shape[0], (args.batch,))
+                        predicted = model(coordinates(indices, width, height, frames))
+                        loss = (predicted - pixels[indices]).square().mean()
+                        optimizer.zero_grad(set_to_none=True)
+                        loss.backward()
+                        optimizer.step()
+                        if step == 1 or step % args.log_every == 0 or step == args.steps:
+                            print(
+                                f"lr={lr:g} seed={seed} width={width_sweep} "
+                                f"step={step}/{args.steps} batch_mse={loss.item():.6f} "
+                                f"elapsed={time.perf_counter() - start:.1f}s",
+                                flush=True,
+                            )
+                    training_seconds = time.perf_counter() - start
+                    training_cpu_seconds = time.process_time() - cpu_start
+
+                    for bits in args.bits:
+                        bitstream = args.out / f"w{width_sweep}_b{bits}_lr{lr:g}_s{seed}.vnr"
+                        encode_start = time.perf_counter()
+                        write_bitstream(
+                            model, bitstream, frames, height, width, fps, bits, seed,
+                            args.steps, args.header,
+                        )
+                        encode_seconds = time.perf_counter() - encode_start
+
+                        decode_start = time.perf_counter()
+                        decoded_model, meta = read_bitstream(bitstream)
+                        decoded = reconstruct(
+                            decoded_model, int(meta["width_pixels"]), int(meta["height"]),
+                            int(meta["frames"]),
+                        )
+                        decode_seconds = time.perf_counter() - decode_start
+                        volume_psnr, mean_frame_psnr = psnr(reference, decoded)
+                        file_bytes = bitstream.stat().st_size
+                        row = {
+                            "width": width_sweep,
+                            "bits": bits,
+                            "steps": args.steps,
+                            "seed": seed,
+                            "learning_rate": f"{lr:g}",
+                            "header_format": meta["format"],
+                            "params": params,
+                            "training_seconds": f"{training_seconds:.6f}",
+                            "training_cpu_seconds": f"{training_cpu_seconds:.6f}",
+                            "encode_seconds": f"{encode_seconds:.6f}",
+                            "decode_seconds": f"{decode_seconds:.6f}",
+                            "file_bytes": file_bytes,
+                            "header_bytes": meta["header_bytes"],
+                            "bpp": f"{8 * file_bytes / (frames * height * width):.9f}",
+                            "psnr_db": f"{volume_psnr:.6f}",
+                            "psnr_mean_frame_db": f"{mean_frame_psnr:.6f}",
+                        }
+                        writer.writerow(row)
+                        file.flush()
+                        print(row, flush=True)
 
 
 def decode_file(bitstream: Path, output: Path) -> None:
@@ -317,7 +421,10 @@ def decode_file(bitstream: Path, output: Path) -> None:
     )
     output.parent.mkdir(parents=True, exist_ok=True)
     np.save(output, decoded)
-    print(f"decoded {decoded.shape} RGB frames to {output}")
+    print(
+        f"decoded {decoded.shape} RGB frames to {output} "
+        f"(format {meta['format']}, header {meta['header_bytes']} bytes)"
+    )
 
 
 def main() -> None:
@@ -325,11 +432,13 @@ def main() -> None:
     parser.add_argument("--reference", type=Path, default=DEFAULT_REFERENCE)
     parser.add_argument("--out", type=Path, default=HERE / "video_codec_results")
     parser.add_argument("--widths", type=int, nargs="+", default=[32, 64, 128])
-    parser.add_argument("--bits", type=int, nargs="+", default=[8])
+    parser.add_argument("--bits", type=int, nargs="+", default=[6, 8, 10, 12])
     parser.add_argument("--steps", type=int, default=5000)
     parser.add_argument("--batch", type=int, default=2048)
-    parser.add_argument("--learning-rate", type=float, default=1e-3)
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--learning-rates", "--learning-rate", dest="learning_rates",
+                        type=float, nargs="+", default=[1e-3]) #ran with 2e-4 and 5e-4 first but they weren't the best for the video
+    parser.add_argument("--seeds", "--seed", dest="seeds", type=int, nargs="+", default=[42])
+    parser.add_argument("--header", choices=["compact", "json"], default="compact")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--log-every", type=int, default=500)
     parser.add_argument("--decode", type=Path, help="decode one .vnr file without the source video")
@@ -344,13 +453,15 @@ def main() -> None:
         or any(width < 1 for width in args.widths)
         or not args.bits
         or any(bits < 1 or bits > 16 for bits in args.bits)
+        or not args.learning_rates
+        or any(lr <= 0 for lr in args.learning_rates)
+        or not args.seeds
         or args.steps < 1
         or args.batch < 1
-        or args.learning_rate <= 0
         or args.threads < 1
         or args.log_every < 1
     ):
-        parser.error("widths, bits, steps, batch, learning rate, threads, and log interval must be positive")
+        parser.error("widths, bits, learning rates, seeds, steps, batch, threads and log interval must be valid and positive")
     torch.set_num_threads(args.threads)
     train(args)
 

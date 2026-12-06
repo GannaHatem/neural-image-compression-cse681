@@ -10,22 +10,36 @@
   "w0": 30.0,
   "coordinate_convention": "x,y,t normalized to [-1,1]",
   "optimizer": "Adam",
-  "learning_rate": 0.001,
+  "learning_rates": [
+    0.001
+  ],
   "steps": 5000,
   "batch_size": 2048,
-  "seed": 42,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
   "widths": [
     32,
     64,
     128
   ],
   "bits": [
-    8
+    6,
+    8,
+    10,
+    12
   ],
+  "header_format": "compact",
   "torch": "2.7.1+cu118",
   "threads": 4,
   "device": "cpu",
-  "psnr": "RGB uint8; volume MSE over all frames, pixels, and channels",
+  "cpu_count": 8,
+  "platform": "Windows-10-10.0.26300-SP0",
+  "python": "3.11.9",
+  "psnr": "RGB uint8; psnr_db = volume MSE over all frames, pixels and channels; psnr_mean_frame_db = mean of per-frame PSNR",
+  "bpp": "8 * file_bytes (header included) / (frames * height * width)",
   "reference_protocol": {
     "source": "HoneyBee.yuv",
     "frames": 30,

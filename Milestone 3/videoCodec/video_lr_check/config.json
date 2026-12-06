@@ -1,0 +1,49 @@
+{
+  "reference": "C:\\Users\\noura\\Documents\\ASU\\Masters\\Fall27\\Digital Image Processing\\Project Ganna and Gannah\\neural-image-compression-cse681\\Milestone 3\\videoBaseline\\video_baseline_results\\ref_rgb.npy",
+  "reference_shape": [
+    30,
+    180,
+    240,
+    3
+  ],
+  "architecture": "SIREN, 3 hidden layers, sine activation, linear RGB output",
+  "w0": 30.0,
+  "coordinate_convention": "x,y,t normalized to [-1,1]",
+  "optimizer": "Adam",
+  "learning_rates": [
+    0.0002,
+    0.0005,
+    0.001
+  ],
+  "steps": 5000,
+  "batch_size": 2048,
+  "seeds": [
+    42
+  ],
+  "widths": [
+    64
+  ],
+  "bits": [
+    8
+  ],
+  "header_format": "compact",
+  "torch": "2.7.1+cu118",
+  "threads": 4,
+  "device": "cpu",
+  "cpu_count": 8,
+  "platform": "Windows-10-10.0.26300-SP0",
+  "python": "3.11.9",
+  "psnr": "RGB uint8; psnr_db = volume MSE over all frames, pixels and channels; psnr_mean_frame_db = mean of per-frame PSNR",
+  "bpp": "8 * file_bytes (header included) / (frames * height * width)",
+  "reference_protocol": {
+    "source": "HoneyBee.yuv",
+    "frames": 30,
+    "height": 180,
+    "width": 240,
+    "crop_x": 580,
+    "crop_y": 450,
+    "fps": 120,
+    "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "x265": "preset=medium pix_fmt=yuv444p bframes=0 keyint=30 min-keyint=30 scenecut=0 pools=4 frame-threads=1"
+  }
+}
