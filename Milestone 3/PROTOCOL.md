@@ -101,3 +101,7 @@ Known penalty: the raw stream contains x265's version/options SEI message. At th
 
 ### A4. Image ablation status (2026-12-08)
 Widths 32, 64 and 128 at 6, 8 and 10 bits were all run on all 24 Kodak images (not only width 64). The new fits used the unmodified M2 code and agree with the M2 table to within 0.05 dB in mean PSNR. They are reported as new fits.
+
+### A5. Supplementary no-SEI run (2026-12-09, before it was run)
+
+To measure the size of x265's version/options SEI message, CRF 35, 40, 45 and 51 are re-encoded with no-info=1 in a separate folder (m3_video_baseline_noinfo). This is supplementary. The primary x265 numbers keep the SEI, and the no-SEI results are never substituted into the main comparison. Pixels are expected to be identical, so only bytes and bpp should change.
