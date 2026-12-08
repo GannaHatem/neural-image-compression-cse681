@@ -33,3 +33,5 @@ nMilestone 2/results_m3_images_w64/**/*.ptnMilestone 2/results_m3_images_w64/**/
 Milestone 2/results_m3_images_w64/**/*.pt
 Milestone 2/results_m3_images_w64/**/*.png
 Milestone 2/results_m3_images_*/**/*.jpg
+Milestone 2/results_m3_images_w32_w128/**/*.pt
+Milestone 2/results_m3_images_w32_w128/**/*.png
