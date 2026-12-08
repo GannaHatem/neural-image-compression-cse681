@@ -3,7 +3,7 @@
 Same coder as the video ablation (your entropy_coding.py is imported, not copied): per tensor either
 uniform ("raw") or a zero-mean Laplace model with one float16 scale, whichever is cheaper including the
 2-byte scale; one mask byte; one 48-bit arithmetic coder over all tensors.
-IMR3 layout = IMR2 layout (12-byte header + 8 x (lo,hi) float32) | mask byte | float16 scales | AC stream.
+IMR3 layout = IMR2 layout (82-byte header, same as the video VNR2) | mask byte | float16 scales | AC stream.
 
 The baseline is the raw compact-header file (IMR2) built from the same symbols, never the JSON-header .inr.
 Lossless check: the decoded symbols rebuild the IMR2 file byte for byte.
@@ -15,7 +15,7 @@ import argparse, csv, struct, sys, time
 from pathlib import Path
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'Milestone 2'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import inr_to_compact as ic
 
 MAGIC_EC = b'IMR3'
@@ -40,7 +40,7 @@ def encode_imr3(meta, tensors, ec):
             mask |= 1 << i
             scales.append(chosen[0])
             plan.append((q, chosen[1], bits))
-    blob = bytearray(ic.HDR.pack(MAGIC_EC, bits, meta['frequencies'], meta['width'], meta['w'], meta['h']))
+    blob = bytearray(ic.pack_header(MAGIC_EC, meta))
     for t in tensors:
         blob += struct.pack('<ff', t['lo'], t['hi'])
     blob.append(mask)
@@ -50,9 +50,10 @@ def encode_imr3(meta, tensors, ec):
     return bytes(blob), bin(mask).count('1')
 
 def decode_imr3(raw, ec):
-    magic, bits, freq, width, W, H = ic.HDR.unpack(raw[:ic.HDR.size])
+    magic, m = ic.unpack_header(raw)
     if magic != MAGIC_EC:
         raise ValueError('not IMR3')
+    bits, freq, width = m['bits'], m['frequencies'], m['width']
     lay = ic.layout(width, freq); pos = ic.HDR.size; ends = []
     for _ in lay:
         ends.append(struct.unpack_from('<ff', raw, pos)); pos += 8
@@ -66,7 +67,7 @@ def decode_imr3(raw, ec):
         else:
             plan.append((count, None, bits))
     decoded = ec.ac_decode(raw[pos:], plan)
-    meta = dict(bits=bits, frequencies=freq, width=width, w=W, h=H)
+    meta = m
     tensors = [dict(name=n, shape=s, lo=lo, hi=hi, q=q.astype(np.uint16))
                for (n, s), (lo, hi), q in zip(lay, ends, decoded)]
     return meta, tensors
@@ -97,10 +98,10 @@ def main():
         meta, tensors, inr_bytes, _ = ic.read_inr(p)
         raw = ic.write_compact(meta, tensors)
         t0 = time.perf_counter(); blob, modeled = encode_imr3(meta, tensors, ec); te = time.perf_counter() - t0
-        t0 = time.perf_counter(); m2, t2 = decode_imr3(blob, ec); td = time.perf_counter() - t0
-        lossless = ic.write_compact(m2, t2) == raw
         d = a.out / 'imr3' / p.parent.name; d.mkdir(parents=True, exist_ok=True)
         (d / (p.stem + '.imr3')).write_bytes(blob)
+        t0 = time.perf_counter(); m2, t2 = decode_imr3((d / (p.stem + '.imr3')).read_bytes(), ec); td = time.perf_counter() - t0
+        lossless = ic.write_compact(m2, t2) == raw
         pix = meta['w'] * meta['h']
         rows.append(dict(image=p.parent.name, bits=meta['bits'], width=meta['width'], inr_bytes=inr_bytes,
                          raw_bytes=len(raw), ec_bytes=len(blob),

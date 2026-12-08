@@ -4,16 +4,28 @@ Only numpy is needed. Run from anywhere:
   python inr_to_compact.py IN_FOLDER OUT_FOLDER [--verify-weights M2_CODE_FOLDER]
 No existing file is modified. The compact files hold exactly the same quantized
 integer symbols and endpoints as the .inr files; only the JSON header is replaced.
-Layout IMR2: magic 'IMR2'(4) | bits u8 | frequencies u8 | width u16 | W u16 | H u16
-             | per tensor (8 tensors, fixed order): lo f32, hi f32 | payload (bit-packed, MSB first,
-             each tensor padded to a whole byte, same as INR1).
+Layout IMR2 (82-byte header, identical in size and field structure to the video VNR2 header):
+  magic 'IMR2'(4) | arch u8 (=2, Fourier MLP; video SIREN is 1) | bits u8 | hidden width u16 | frames u16 (=1)
+  | height u16 | width_px u16 | p f32 (number of Fourier frequencies, 8.0; the video stores w0 here)
+  | 8 x (lo f32, hi f32) | payload (bit-packed, MSB first, each tensor padded to a whole byte, as INR1).
 """
 import csv, json, struct, sys
 from pathlib import Path
 import numpy as np
 
-HDR = struct.Struct('<4sBBHHH')   # 12 bytes
+HDR = struct.Struct('<4sBBHHHHf')   # 18 bytes + 8*8 endpoint bytes = 82, same as video VNR2
 MAGIC = b'IMR2'
+ARCH_FOURIER = 2
+
+def pack_header(magic, meta):
+    return HDR.pack(magic, ARCH_FOURIER, meta['bits'], meta['width'], 1, meta['h'], meta['w'],
+                    float(meta['frequencies']))
+
+def unpack_header(raw):
+    magic, arch, bits, width, frames, h, w, p = HDR.unpack(raw[:HDR.size])
+    if arch != ARCH_FOURIER or frames != 1:
+        raise ValueError('unsupported header')
+    return magic, dict(bits=bits, width=width, h=h, w=w, frequencies=int(round(p)))
 
 def layout(width, freq):
     f = 4 * freq
@@ -51,7 +63,7 @@ def read_inr(path):
 def write_compact(meta, tensors):
     exp = layout(meta['width'], meta['frequencies'])
     assert [(t['name'], t['shape']) for t in tensors] == exp, 'tensor order/shape differs from layout'
-    out = bytearray(HDR.pack(MAGIC, meta['bits'], meta['frequencies'], meta['width'], meta['w'], meta['h']))
+    out = bytearray(pack_header(MAGIC, meta))
     for t in tensors:
         out += struct.pack('<ff', t['lo'], t['hi'])
     for t in tensors:
@@ -59,9 +71,10 @@ def write_compact(meta, tensors):
     return bytes(out)
 
 def read_compact(raw):
-    magic, bits, freq, width, W, H = HDR.unpack(raw[:HDR.size])
+    magic, m = unpack_header(raw)
     if magic != MAGIC:
         raise ValueError('not IMR2')
+    bits, freq, width = m['bits'], m['frequencies'], m['width']
     lay = layout(width, freq); pos = HDR.size; ends = []
     for _ in lay:
         ends.append(struct.unpack('<ff', raw[pos:pos + 8])); pos += 8
@@ -72,7 +85,7 @@ def read_compact(raw):
         pos += size
     if pos != len(raw):
         raise ValueError('unexpected payload length')
-    return dict(bits=bits, frequencies=freq, width=width, w=W, h=H), tensors
+    return m, tensors
 
 def dequant(t, bits):
     return (t['lo'] + t['q'].astype(np.float64) / ((1 << bits) - 1) * (t['hi'] - t['lo'])).reshape(t['shape']).astype(np.float32)
