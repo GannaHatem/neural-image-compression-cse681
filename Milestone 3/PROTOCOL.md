@@ -2,6 +2,7 @@
 
 Written on 2026-12-07, before any of the new M3 runs listed below.
 Committed to the repository so the commit date documents that these rules were fixed first.
+Later changes are recorded only in the "Amendments" section at the end, each with a date and a reason. The original rules are kept in place and are reported alongside any amended rule (Section 9).
 
 ## Scope and honesty note
 
@@ -17,23 +18,27 @@ The following already existed when this file was written and are frozen as they 
 
 - **PSNR:** 10 log10(255^2 / MSE) in RGB, with MSE averaged over all pixels and all three channels.
   - Images: PSNR per image; tables report the arithmetic mean over images.
-  - Video: PSNR of the MSE over all 30 frames, all pixels and all channels. Mean per-frame PSNR may be reported as a secondary column only.
-- **Rate (bpp):** 8 x file bytes / (H x W) for images; 8 x file bytes / (30 x H x W) for video. File bytes include every header and all metadata needed for standalone decoding. For x265, the raw HEVC stream including parameter-set headers.
-- **x265 PSNR:** decoded frames converted to RGB and compared against `ref_rgb.npy`. This is verified by reading the script before any new CRF is run.
+  - Video: PSNR of the MSE over all 30 frames, all pixels and all channels (column `psnr_db`). Mean per-frame PSNR (`psnr_mean_frame_db`) may be reported as a secondary column only.
+- **Rate (bpp):** 8 x file bytes / (H x W) for images; 8 x file bytes / (30 x H x W) for video. File bytes include every header and all metadata needed for standalone decoding. For x265, the raw HEVC stream (`-f hevc`, Annex-B, no container) including parameter-set headers and the x265 version/options SEI message.
+- **x265 PSNR:** decoded frames converted to RGB and compared against the reference. This is verified by reading the script before any new CRF is run. The outcome of that check is in Amendment A3.
 - **SSIM and compression ratio are not used.**
 
 ## 3. Configurations
 
 - **Video neural codec:** SIREN on (x, y, t), widths 32/64/128, weight bits 6/8/10/12, seeds 42/43/44, 5,000 steps, learning rate per width as already chosen (1e-3 for w32 and w64, 1e-4 for w128). No change is made after seeing results.
-- **x265:** every CRF on the existing grid plus 32, 33, 37, 38. All points are reported. None are dropped. The new points are a coverage extension of the CRF grid, not tuning.
+- **x265:** preset medium, yuv444p, bframes=0, keyint=30, min-keyint=30, scenecut=0, pools=4, frame-threads=1.
+  - Original rule (2026-12-07): every CRF on the existing grid plus 32, 33, 37, 38. All points are reported. None are dropped. The new points are a coverage extension of the CRF grid, not tuning.
+  - This CRF list was revised before any new CRF was run; see Amendment A2. The original list is still reported.
 - **Images (regenerated, because the M2 packed files were lost):** Fourier-feature MLP exactly as in M2 (5,000 Adam steps, lr 1e-3, batch 2048, seed 42, 6/8/10-bit weights), all 24 images, width 64 first; widths 32 and 128 only if time allows. These are new fits. They are reported as new fits and not as the M2 files, and small differences from the M2 table are expected.
-  - Fourier features use frequencies \(2^k\cdot\pi\), \(k=0,\ldots,7\), as implemented in [m2_codec.py](../../Milestone%202/m2_codec.py).
+  - Fourier features use frequencies 2^k * pi, k = 0, ..., 7, as implemented in `m2_codec.py` (repository path to be filled in; the previous relative link pointed outside the repository).
+  - Status: widths 32, 64 and 128 were all completed (Amendment A4).
 
 ## 4. Matching to the baseline
 
 - x265 PSNR is interpolated linearly against log10(rate) between measured x265 points only.
 - No extrapolation. A neural point whose PSNR is not bracketed by two measured x265 points is reported as "unsupported", not omitted.
 - The number of supported points is stated for every comparison.
+- Matched-rate results are reported for both the original x265 grid and the refined grid (Amendment A2).
 
 ## 5. Aggregation
 
@@ -45,7 +50,7 @@ The following already existed when this file was written and are frozen as they 
 ## 6. Entropy-coding ablation
 
 - The raw and the entropy-coded file are both written from the same quantized integer symbols of the same fit.
-- Baseline size is the raw file with the compact header, never the JSON-header file, so header savings are not credited to entropy coding.
+- Baseline size is the raw file with the compact header, never the JSON-header file, so header savings are not credited to entropy coding. The compact header is 82 bytes for all formats (Amendment A1).
 - Lossless check: decoded symbols are identical to the packed symbols. Any file that fails stays in the table and is marked as failed.
 - Reported: percent saved = (raw bytes - entropy bytes) / raw bytes, per image, as mean and range, together with the number of images whose file got larger.
 
@@ -54,6 +59,7 @@ The following already existed when this file was written and are frozen as they 
 - Training time is reported separately from quantization, entropy-coding and decoding time.
 - The clean-session timings (13.5 / 18.2 / 31.6 s for widths 32 / 64 / 128) are used for video. Timing noise on this laptop is about 20 to 30 percent, so no speed claim finer than that is made.
 - Image fits and video fits ran on different machines or sessions; hardware is stated per table row and timings are not compared across them.
+- x265 encode time is the wall clock of the ffmpeg process (includes process overhead). The full refined grid is run in one session with the CPU otherwise idle and the charger connected, so all x265 timings come from the same machine state. Timings of the earlier x265 run are not mixed with it.
 
 ## 8. Qualitative frames
 
@@ -62,4 +68,36 @@ The following already existed when this file was written and are frozen as they 
 ## 9. Changes and skipped work
 
 - If a rule must change, it is changed in a new commit with the reason, and the original rule is also reported.
-- Any planned experiment that is not done is listed under "Not done" in the report.
+- Any planned experiment that is not done is listed under "Not done" in the report. Currently optional and likely to be cut: the Fourier-feature (x, y, t) video variant.
+
+## Amendments
+
+### A1. Header size (2026-12-07)
+The compact image header was changed from 76 to 82 bytes so that it matches the video VNR2 layout. All formats (VNR2, VNR3, IMR2, IMR3) now have an 82-byte header; this was checked independently on 504 files. Reason: one header size across image and video makes the byte accounting uniform. The entropy-coding baseline (Section 6) uses the 82-byte raw file.
+
+### A2. x265 CRF coverage (2026-12-08, before any new CRF was run)
+What was known when this was written: the existing x265 grid (CRF 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 45, 51) and the neural 8-bit PSNR bracket of 28.10 to 32.05 dB. The new points' results were not known.
+
+The segment of the existing grid that spans the bracket is CRF 25 to 35 (32.75, 30.28, 27.66 dB). Both adjacent gaps exceed 2 dB (2.47 and 2.62), so the integer CRFs adjacent to each midpoint are added: **27, 28, 32, 33**. This replaces the original addition list (32, 33, 37, 38) for these reasons:
+- CRF 37 and 38 lie between CRF 35 (27.66 dB) and CRF 40 (25.27 dB), entirely below the lowest neural PSNR (28.10 dB), so they cannot affect any interpolation.
+- CRF 27 and 28 were missing from the original list although the 25 to 30 gap contains the 31.41 dB neural point.
+
+The rule used: within the segment spanning the bracket, add the integer CRFs nearest the midpoint of every adjacent gap larger than 2 dB; otherwise add nothing. No other CRFs are added; all CRFs are reported; none are dropped. Matched-rate results are reported for the original grid and for the refined grid. PSNR against log-rate is concave, so a chord over a wide gap lies below the true curve; refinement can therefore only raise the x265 interpolation or leave it unchanged, so it cannot favour the neural codec.
+
+Final refined grid: CRF 10, 12, 14, 16, 18, 20, 25, 27, 28, 30, 32, 33, 35, 40, 45, 51.
+
+### A3. x265 script check (2026-12-08)
+Reading `videoBaseline.py` confirmed:
+- PSNR is computed in RGB (decoded to rgb24) from the MSE over all 30 frames, all pixels and all channels. Per-frame mean is logged separately.
+- bpp = 8 x raw HEVC stream bytes / (30 x 180 x 240); the stream is written with `-f hevc`, so parameter sets are included.
+- The script regenerates the reference from the YUV and overwrites `ref_rgb.npy` in its output folder. Its default crop-x is 840, not 580. The rerun therefore passes `--crop-x 580 --crop-y 450` explicitly and writes to a new folder, never to `results_final`.
+
+Checks to complete after the rerun (record the results here):
+- `ref_rgb.npy` of the rerun is bit-identical to the frozen reference: TODO
+- `protocol.json` shows crop 580/450: TODO
+- bytes and `psnr_db` of the 12 original CRFs equal the earlier CSV exactly (frame-threads=1 should be deterministic; only timings may differ): TODO. If any row differs, the new numbers are not used until the cause is found.
+
+Known penalty: the raw stream contains x265's version/options SEI message. At the lowest rates (CRF 51 is about 3.3 kB) it is a noticeable share, while the neural header is 82 bytes. It stays in the primary numbers (headers included, as in M2). Its size is measured with a separate run using `no-info=1` and stated in the limitations. If a no-SEI column is shown, it is labelled supplementary and never replaces the primary result.
+
+### A4. Image ablation status (2026-12-08)
+Widths 32, 64 and 128 at 6, 8 and 10 bits were all run on all 24 Kodak images (not only width 64). The new fits used the unmodified M2 code and agree with the M2 table to within 0.05 dB in mean PSNR. They are reported as new fits.
