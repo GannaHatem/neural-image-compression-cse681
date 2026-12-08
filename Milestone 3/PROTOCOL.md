@@ -93,9 +93,9 @@ Reading `videoBaseline.py` confirmed:
 - The script regenerates the reference from the YUV and overwrites `ref_rgb.npy` in its output folder. Its default crop-x is 840, not 580. The rerun therefore passes `--crop-x 580 --crop-y 450` explicitly and writes to a new folder, never to `results_final`.
 
 Checks to complete after the rerun (record the results here):
-- `ref_rgb.npy` of the rerun is bit-identical to the frozen reference: TODO
-- `protocol.json` shows crop 580/450: TODO
-- bytes and `psnr_db` of the 12 original CRFs equal the earlier CSV exactly (frame-threads=1 should be deterministic; only timings may differ): TODO. If any row differs, the new numbers are not used until the cause is found.
+- `ref_rgb.npy` of the rerun is bit-identical to the frozen reference: yes, (30, 180, 240, 3) (30, 180, 240, 3) True
+- `protocol.json` shows crop 580/450: yes, SHA: 8be785ecda1ebd40c5f61eeb888e96e2a4e727f66967000cc3bc957e35eafb6b
+- bytes and `psnr_db` of the 12 original CRFs equal the earlier CSV exactly (frame-threads=1 should be deterministic; only timings may differ): yes, exaclty.
 
 Known penalty: the raw stream contains x265's version/options SEI message. At the lowest rates (CRF 51 is about 3.3 kB) it is a noticeable share, while the neural header is 82 bytes. It stays in the primary numbers (headers included, as in M2). Its size is measured with a separate run using `no-info=1` and stated in the limitations. If a no-SEI column is shown, it is labelled supplementary and never replaces the primary result.
 
