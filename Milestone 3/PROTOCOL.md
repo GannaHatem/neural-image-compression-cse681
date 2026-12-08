@@ -105,3 +105,7 @@ Widths 32, 64 and 128 at 6, 8 and 10 bits were all run on all 24 Kodak images (n
 ### A5. Supplementary no-SEI run (2026-12-09, before it was run)
 
 To measure the size of x265's version/options SEI message, CRF 35, 40, 45 and 51 are re-encoded with no-info=1 in a separate folder (m3_video_baseline_noinfo). This is supplementary. The primary x265 numbers keep the SEI, and the no-SEI results are never substituted into the main comparison. Pixels are expected to be identical, so only bytes and bpp should change.
+
+A6. No-SEI baselines (2026-12-09, before the runs)
+
+The no-SEI run showed that the x265 SEI message is 2,337 bytes in the video streams (constant at CRF 35, 40, 45 and 51). The SEI is not needed for decoding, so both the SEI-included and the no-SEI x265 numbers are reported side by side. Both x265 grids are re-run with no-info=1: the video grid for all 16 CRFs, and the image HEVC grid on all 24 Kodak images. The pre-declared SEI-included numbers are kept. Claims favouring the neural codec are based on the no-SEI numbers. The interpolation rules (Section 4) are unchanged
