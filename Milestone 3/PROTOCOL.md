@@ -109,3 +109,7 @@ To measure the size of x265's version/options SEI message, CRF 35, 40, 45 and 51
 A6. No-SEI baselines (2026-12-09, before the runs)
 
 The no-SEI run showed that the x265 SEI message is 2,337 bytes in the video streams (constant at CRF 35, 40, 45 and 51). The SEI is not needed for decoding, so both the SEI-included and the no-SEI x265 numbers are reported side by side. Both x265 grids are re-run with no-info=1: the video grid for all 16 CRFs, and the image HEVC grid on all 24 Kodak images. The pre-declared SEI-included numbers are kept. Claims favouring the neural codec are based on the no-SEI numbers. The interpolation rules (Section 4) are unchanged
+
+A7. Image SEI size and primary comparison column (2026-12-09, before any matched-rate table was computed)
+
+The no-SEI image run (results_hevc_m2_noinfo, 144 files) showed that the x265 SEI is 2,325 bytes in every image stream (the video streams: 2,337 bytes), with identical PSNR. Matched-rate comparisons are reported in two columns. (1) Primary: compact 82-byte-header neural files against no-SEI x265, so that every file counts only the bytes needed for decoding. (2) Secondary: the M2 convention, JSON-header neural files against x265 with the SEI. Supported-image counts are stated for both. Removing the SEI lowers the HEVC rate by 0.047 bpp per image and so widens the HEVC lead on images, while on video it narrows the neural codec's advantage, so the primary column was not chosen to favour the neural codec. The Section 4 interpolation rules are unchanged
