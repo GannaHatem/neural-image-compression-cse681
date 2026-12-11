@@ -106,14 +106,18 @@ Widths 32, 64 and 128 at 6, 8 and 10 bits were all run on all 24 Kodak images (n
 
 To measure the size of x265's version/options SEI message, CRF 35, 40, 45 and 51 are re-encoded with no-info=1 in a separate folder (m3_video_baseline_noinfo). This is supplementary. The primary x265 numbers keep the SEI, and the no-SEI results are never substituted into the main comparison. Pixels are expected to be identical, so only bytes and bpp should change.
 
-A6. No-SEI baselines (2026-12-09, before the runs)
+### A6. No-SEI baselines (2026-12-09, before the runs)
 
 The no-SEI run showed that the x265 SEI message is 2,337 bytes in the video streams (constant at CRF 35, 40, 45 and 51). The SEI is not needed for decoding, so both the SEI-included and the no-SEI x265 numbers are reported side by side. Both x265 grids are re-run with no-info=1: the video grid for all 16 CRFs, and the image HEVC grid on all 24 Kodak images. The pre-declared SEI-included numbers are kept. Claims favouring the neural codec are based on the no-SEI numbers. The interpolation rules (Section 4) are unchanged
 
-A7. Image SEI size and primary comparison column (2026-12-09, before any matched-rate table was computed)
+### A7. Image SEI size and primary comparison column (2026-12-09, before any matched-rate table was computed)
 
 The no-SEI image run (results_hevc_m2_noinfo, 144 files) showed that the x265 SEI is 2,325 bytes in every image stream (the video streams: 2,337 bytes), with identical PSNR. Matched-rate comparisons are reported in two columns. (1) Primary: compact 82-byte-header neural files against no-SEI x265, so that every file counts only the bytes needed for decoding. (2) Secondary: the M2 convention, JSON-header neural files against x265 with the SEI. Supported-image counts are stated for both. Removing the SEI lowers the HEVC rate by 0.047 bpp per image and so widens the HEVC lead on images, while on video it narrows the neural codec's advantage, so the primary column was not chosen to favour the neural codec. The Section 4 interpolation rules are unchanged.
 
-A8. Rate-domain coverage; CRF 37 and 38 restored (2026-12-09, before they were run)
+### A8. Rate-domain coverage; CRF 37 and 38 restored (2026-12-09, before they were run)
 
 A2 chose extra CRFs from the PSNR gaps around the neural PSNR bracket and concluded that CRF 37 and 38 could not affect any interpolation. Section 4 matches at the neural rate. On the no-SEI grid the width-32 neural rate (about 0.015 bpp, from the frozen results) lies between x265 CRF 35 (0.0169 bpp, 27.66 dB) and CRF 40 (0.0097 bpp, 25.27 dB), a 2.39 dB gap, so the A2 rule selects that segment. The original Section 3 list is therefore completed: CRF 37 and 38 are run for both the SEI and the no-SEI grid. All points are reported. Refinement can only raise the x265 interpolation or leave it unchanged. Matched-rate tables report the 16-point grid and the 18-point grid (10, 12, 14, 16, 18, 20, 25, 27, 28, 30, 32, 33, 35, 37, 38, 40, 45, 51).
+
+### A9. Video matched-rate table (2026-12-09, before it was computed)
+
+Neural video points: SIREN, widths 32/64/128, weight bits 6/8/10/12, seeds 42/43/44, compact 82-byte files from results_final/video_final_results.csv. Matching follows Section 4: x265 PSNR is interpolated against log10(rate) at each neural rate, per seed, with no extrapolation; rates outside the measured x265 range are reported as unsupported. Seeds are aggregated as mean and sample standard deviation over the supported seeds, with n of 3 stated. Primary column: no-SEI x265 grid. Secondary column: SEI x265 grid. Both use the same compact neural file, since no JSON-header video file exists. The x265 grids reported are the original 12 CRFs, the refined 16 (A2) and the 18 (A8). Secondary summary: rate ratio = neural rate / x265 rate at the neural PSNR, supported only if the neural PSNR is within the measured x265 range. The entropy-coded neural files (entropy_final, ec_bytes) are reported as a third, labelled column against the no-SEI grid; this is an ablation, and no headline claim rests on it alone.
