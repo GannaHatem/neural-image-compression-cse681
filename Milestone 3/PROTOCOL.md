@@ -124,4 +124,8 @@ Neural video points: SIREN, widths 32/64/128, weight bits 6/8/10/12, seeds 42/43
 
 ### A10. Correction to A2/A8 (2026-12-11)
 
-A2 and A8 stated that grid refinement can only raise the x265 interpolation. This was an expectation based on concavity, not a guarantee, and the results show it does not hold everywhere: for example, in the primary column w64/6-bit moved from -4.80 to -4.76 dB. All changes between the 12-point and the 18-point grid are 0.10 dB or less in the primary column (0.03 dB for the headline w32/8-bit row). All grids are reported.     
+A2 and A8 stated that grid refinement can only raise the x265 interpolation. This was an expectation based on concavity, not a guarantee, and the results show it does not hold everywhere: for example, in the primary column w64/6-bit moved from -4.80 to -4.76 dB. All changes between the 12-point and the 18-point grid are 0.10 dB or less in the primary column (0.03 dB for the headline w32/8-bit row). All grids are reported.   
+
+### A11. Qualitative frames configuration (2026-12-11, before any reconstruction was viewed)
+
+Section 8 fixes the frames (0, 15, 29, and the lowest per-frame-PSNR frame) and seed 42 but not the configuration. Rows shown: the original; SIREN w32, w64 and w128 at 8-bit weights, seed 42, compact files; and the no-SEI x265 stream whose measured rate is nearest the w32/8-bit neural rate (smallest absolute bpp difference among the 18 measured CRFs). The worst frame is the lowest per-frame RGB PSNR of the w32/8-bit seed-42 run; the same frame index is shown in every row, and each cell shows that row's PSNR for that frame. The captions describe what is shown, including failures.
