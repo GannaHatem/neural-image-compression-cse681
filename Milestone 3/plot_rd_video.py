@@ -21,6 +21,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter
 
 PIX = 30 * 180 * 240
 
@@ -84,7 +85,7 @@ def main():
             lw=1.4, label="x265 medium (no SEI)")
     for crf, x, y in nos:
         ax.annotate(str(crf), (x, y), textcoords="offset points", xytext=(-2, 4),
-                    fontsize=5, color="crimson", ha="right")
+                    fontsize=5, color="crimson", ha="right", bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.8))
     colors = {32: "tab:blue", 64: "tab:orange", 128: "tab:green"}
     for w, c in sorted(raw.items()):
         xs = [t[1] for t in c]
@@ -94,13 +95,17 @@ def main():
         for b, x, y, _, v in c:
             ax.plot(v[:, 0], v[:, 1], ".", color=colors.get(w), alpha=0.35, ms=3)
             ax.annotate(f"{b}b", (x, y), textcoords="offset points", xytext=(5, -9),
-                        fontsize=6, color=colors.get(w))
+                        fontsize=6, color=colors.get(w), bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.8))
     for w, c in sorted(ec.items()):
         ax.plot([t[1] for t in c], [t[2] for t in c], "o:", color=colors.get(w), ms=3,
                 lw=1.0, alpha=0.7, label=f"SIREN w{w} (entropy-coded)")
     ax.set_xscale("log")
     ax.set_xlim(5e-3, 1.2)
-    ax.set_xlabel("Bits per pixel (file bytes, all headers counted)")
+    ticks = [0.006, 0.01, 0.02, 0.03, 0.05, 0.1, 0.2, 0.5, 1]
+    ax.xaxis.set_major_locator(FixedLocator(ticks))
+    ax.xaxis.set_major_formatter(FixedFormatter([f"{t:g}" for t in ticks]))
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.set_xlabel("Bits per pixel (log scale; file bytes, all headers counted)")
     ax.set_ylabel("RGB PSNR over all 30 frames (dB)")
     ax.grid(True, which="both", alpha=0.25)
     ax.legend(fontsize=6, loc="lower right")

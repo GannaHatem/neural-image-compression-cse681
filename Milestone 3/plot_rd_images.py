@@ -18,6 +18,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter
 
 PIX = 512 * 768
 
@@ -87,12 +88,16 @@ def main():
                 lw=1.4, label=f"Neural w{w} (compact)")
         for b, _, xr, yp in c:
             ax.annotate(f"{b}b", (xr, yp), textcoords="offset points", xytext=(4, -9),
-                        fontsize=6, color=colors.get(w))
+                        fontsize=6, color=colors.get(w), bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.8))
     for w, c in sorted(ec.items()):
         ax.plot([x[2] for x in c], [x[3] for x in c], "o:", color=colors.get(w), ms=3,
                 lw=1.0, alpha=0.7, label=f"Neural w{w} (entropy-coded)")
     ax.set_xscale("log")
-    ax.set_xlabel("Mean bits per pixel (file bytes, all headers counted)")
+    ticks = [0.05, 0.1, 0.2, 0.5, 1, 2, 5]
+    ax.xaxis.set_major_locator(FixedLocator(ticks))
+    ax.xaxis.set_major_formatter(FixedFormatter([f"{t:g}" for t in ticks]))
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.set_xlabel("Mean bits per pixel (log scale; file bytes, all headers counted)")
     ax.set_ylabel("Mean RGB PSNR (dB)")
     ax.grid(True, which="both", alpha=0.25)
     ax.legend(fontsize=7, loc="lower right")
