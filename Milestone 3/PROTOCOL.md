@@ -133,3 +133,18 @@ Section 8 fixes the frames (0, 15, 29, and the lowest per-frame-PSNR frame) and 
 ### A12. Correction to Section 7 (2026-12-12; written after the timing table was computed, it records facts and sets no rule)
 
 Section 7 said that image fits and video fits ran on different machines or sessions. The image refits (7 to 8 Dec) and the video fits ran on the same laptop (Core i7-1165G7, 4 cores/8 threads, 16 GB, Windows 11 Home; Python 3.11.9, PyTorch 2.7.1, NumPy 2.4.4), in different sessions. The image refits were not run in a controlled session. Per-image fit times (n = 24 per width) were 10.7 to 26.1 s at width 32 (median 14.1), 18.6 to 125 s at width 64 (median 57.5) and 27.2 to 42.4 s at width 128 (median 32.2). The width-64 median exceeds the width-128 median, which cannot hold in a controlled run, so the width-64 refits were affected by background load. Image fit times are reported as median (min to max); no speed claim rests on them and the width-64 median is not interpreted. The M2 timings come from a different run and are reported separately.   
+
+### A13. JPEG coverage and chroma subsampling (2026-12-12, before any new JPEG point was encoded)
+
+What was known when this was written: the matched-rate results against the original JPEG 4:4:4 grid (Q 1, 3, 5, 10, 20, 30, 50, 70, 90). The only configuration above JPEG is width 64 with 10-bit weights: +2.14 dB on 18 of 24 images (primary column) and +1.06 dB on 21 of 24 (secondary column). Its mean rate (0.2719 bpp compact, 0.288 bpp M2 convention) is at the low-rate end of the JPEG grid, where the grid is sparse. 4:4:4 is also not the usual low-rate JPEG setting. No result for the new points was known. The direction of their effect is not guaranteed.
+
+New baselines, all 24 images, same settings as m2_codec.py (Pillow JPEG, only quality and subsampling set; bytes of the whole JPEG file; RGB PSNR):
+
+4:4:4 refined: the original nine qualities plus Q 2, 4, 6, 7, 8 and 9.
+4:2:0 (supplementary): Q 1 to 10 in steps of 1, plus 20, 30, 50, 70 and 90.
+
+Before the new points are encoded, all 216 original records are re-encoded and must have the same file size and the same PSNR (within 1e-9 dB) as jpeg_all.csv; otherwise nothing is written.
+
+Matching follows Section 4 (linear in PSNR against log10(rate), no extrapolation, unsupported points counted), using matched_images.py unchanged. All measured points are used, sorted by rate and then PSNR; none are removed (no hull or Pareto filtering).
+
+Reporting: all nine configurations, both neural columns (primary and secondary) and all three JPEG grids are reported. The original 4:4:4 grid remains the primary result; the refined 4:4:4 and 4:2:0 results are added beside it. Each cell states the supported count, the mean difference, and the number of images where the neural codec is higher. Because the supported images can differ between grids, the mean over the images supported by all three grids is also reported. A statement that the neural codec beats JPEG is made only for the grids on which the mean difference is positive, and names them; if it is not positive on all three, the unqualified statement is not used.
