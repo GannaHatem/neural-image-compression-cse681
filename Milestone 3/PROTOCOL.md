@@ -129,3 +129,7 @@ A2 and A8 stated that grid refinement can only raise the x265 interpolation. Thi
 ### A11. Qualitative frames configuration (2026-12-11, before any reconstruction was viewed)
 
 Section 8 fixes the frames (0, 15, 29, and the lowest per-frame-PSNR frame) and seed 42 but not the configuration. Rows shown: the original; SIREN w32, w64 and w128 at 8-bit weights, seed 42, compact files; and the no-SEI x265 stream whose measured rate is nearest the w32/8-bit neural rate (smallest absolute bpp difference among the 18 measured CRFs). The worst frame is the lowest per-frame RGB PSNR of the w32/8-bit seed-42 run; the same frame index is shown in every row, and each cell shows that row's PSNR for that frame. The captions describe what is shown, including failures.
+
+### A12. Correction to Section 7 (2026-12-12)
+
+Section 7 said that image fits and video fits ran on different machines or sessions. The image refits (7 to 8 Dec) and the video fits ran on the same laptop (Core i7-1165G7, 4 cores/8 threads, 16 GB; Python 3.11.9, PyTorch 2.7.1, NumPy 2.4.4), in different sessions. The image refits were not run in a controlled session: per-image fit times were [MIN32] to [MAX32] s at width 32, [MIN64] to [MAX64] s at width 64 and [MIN128] to [MAX128] s at width 128. They are reported as median (min to max); no speed claim rests on them and they are not compared with the video timings. The M2 timings were measured on a different machine (Ryzen 5 7520U, 8 GB) and are reported separately.
