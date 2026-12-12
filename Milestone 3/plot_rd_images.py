@@ -53,7 +53,8 @@ def neural_curves(rows, bytecol):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--neural", nargs="+", required=True)
-    ap.add_argument("--jpeg", required=True)
+    ap.add_argument("--jpeg", required=True, help="JPEG 4:4:4 records")
+    ap.add_argument("--jpeg420", required=True, help="JPEG 4:2:0 records (A13)")
     ap.add_argument("--hevc-sei", required=True)
     ap.add_argument("--hevc-nosei", required=True)
     ap.add_argument("--with-ec", action="store_true",
@@ -65,11 +66,12 @@ def main():
     for p in a.neural:
         neural += read(p)
     jpeg = baseline_curve(a.jpeg, "quality")
+    j420 = baseline_curve(a.jpeg420, "quality")
     hs = baseline_curve(a.hevc_sei, "crf")
     hn = baseline_curve(a.hevc_nosei, "crf")
     raw = neural_curves(neural, "raw_bytes")
     ec = neural_curves(neural, "ec_bytes") if a.with_ec else {}
-    for name, c in (("JPEG", jpeg), ("HEVC SEI", hs), ("HEVC no-SEI", hn)):
+    for name, c in (("JPEG", jpeg), ("JPEG 4:2:0", j420), ("HEVC SEI", hs), ("HEVC no-SEI", hn)):
         bad = [x for x in c if x[1] != 24]
         print(f"{name}: {len(c)} settings; settings without 24 images: {len(bad)}")
     for w, c in raw.items():
@@ -78,6 +80,8 @@ def main():
     fig, ax = plt.subplots(figsize=(6.6, 4.4))
     ax.plot([x[2] for x in jpeg], [x[3] for x in jpeg], "s-", color="0.35", ms=4,
             lw=1.2, label="JPEG 4:4:4")
+    ax.plot([x[2] for x in j420], [x[3] for x in j420], "D--", color="black", ms=3,
+            lw=1.0, label="JPEG 4:2:0")
     ax.plot([x[2] for x in hs], [x[3] for x in hs], "^--", color="salmon", ms=4,
             lw=1.0, label="HEVC-intra (with SEI)")
     ax.plot([x[2] for x in hn], [x[3] for x in hn], "^-", color="crimson", ms=4,
@@ -110,7 +114,7 @@ def main():
     with open(str(out) + "_points.csv", "w", newline="") as f:
         w_ = csv.writer(f)
         w_.writerow(["series", "setting", "n_images", "mean_bpp", "mean_psnr_db"])
-        for name, c in (("JPEG", jpeg), ("HEVC_SEI", hs), ("HEVC_noSEI", hn)):
+        for name, c in (("JPEG", jpeg), ("JPEG_420", j420), ("HEVC_SEI", hs), ("HEVC_noSEI", hn)):
             for k, n, x, y in c:
                 w_.writerow([name, k, n, x, y])
         for tag, cs in (("neural_compact", raw), ("neural_ec", ec)):
