@@ -1,0 +1,6 @@
+{
+    "python.analysis.extraPaths": [
+        "./Milestone 3/videoCodec",
+        "./Milestone 2"
+    ]
+}

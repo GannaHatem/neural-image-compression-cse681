@@ -1,0 +1,4 @@
+Exact command: python m2_codec.py --dataset ..\Milestone 3\kodak_dataset --images 1-24 --widths 32 128 --bits 6 8 10 --steps 5000 --batch 2048 --threads 4 --out results_m3_images_w32_w128
+Date: 2026-12-08T22:54:31.7144582+02:00
+Environment: 3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)] 2.7.1+cu118 2.4.4 12.2.0
+Threads: 4

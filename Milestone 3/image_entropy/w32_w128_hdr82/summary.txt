@@ -1,0 +1,4 @@
+bits  n  raw_B    ec_B   saving%(mean)  std   min    max   images_larger  bpp_raw  bpp_ec  all_lossless
+   6 48 15421.0 10847.0     23.56    8.04  11.53  38.57        0    0.3137  0.2207  True
+   8 48 20533.0 15992.6     17.57    5.99   8.54  28.82        0    0.4177  0.3254  True
+  10 48 25646.0 21112.9     14.08    4.75   6.87  23.04        0    0.5218  0.4295  True

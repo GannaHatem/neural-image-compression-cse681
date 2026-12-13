@@ -1,0 +1,47 @@
+\begin{tabular}{@{}llrl@{}}
+\toprule
+\textbf{Item} & \textbf{Stage} & \textbf{n} & \textbf{median (min--max), s} \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Core i7-1165G7 (4C/8T), 16 GB, Windows 11 Home; Python 3.11.9, PyTorch 2.7.1, NumPy 2.4.4}} \\
+Fourier MLP w32, image refit & fit (training), per image & 24 & 14.1 (10.7--26.1) \\
+Fourier MLP w32, image refit & quantize + pack & 72 & 0.00179 (0.00127--0.00355) \\
+Fourier MLP w32, image refit & decode (full image) & 72 & 0.121 (0.0898--0.267) \\
+Fourier MLP w64, image refit & fit (training), per image & 24 & 57.5 (18.6--125) \\
+Fourier MLP w64, image refit & quantize + pack & 72 & 0.00636 (0.00214--0.0536) \\
+Fourier MLP w64, image refit & decode (full image) & 72 & 0.499 (0.163--2.4) \\
+Fourier MLP w128, image refit & fit (training), per image & 24 & 32.2 (27.2--42.4) \\
+Fourier MLP w128, image refit & quantize + pack & 72 & 0.00459 (0.00265--0.0472) \\
+Fourier MLP w128, image refit & decode (full image) & 72 & 0.308 (0.259--0.577) \\
+Fourier MLP w32, image entropy coding & entropy encode & 72 & 0.015 (0.007--0.041) \\
+Fourier MLP w32, image entropy coding & entropy decode & 72 & 0.0305 (0.017--0.061) \\
+Fourier MLP w64, image entropy coding & entropy encode & 72 & 0.045 (0.026--0.158) \\
+Fourier MLP w64, image entropy coding & entropy decode & 72 & 0.07 (0.043--0.237) \\
+Fourier MLP w128, image entropy coding & entropy encode & 72 & 0.142 (0.087--0.24) \\
+Fourier MLP w128, image entropy coding & entropy decode & 72 & 0.208 (0.103--0.658) \\
+SIREN w32, video & fit wall-clock, per seed & 3 & 13.5 (13.3--13.7) \\
+SIREN w32, video & fit CPU-seconds (all threads), per seed & 3 & 52.5 (52.1--52.7) \\
+SIREN w32, video & quantize + pack & 12 & 0.00179 (0.00147--0.0342) \\
+SIREN w32, video & decode (30 frames) & 12 & 0.265 (0.233--0.354) \\
+SIREN w32, video & entropy encode & 12 & 0.0098 (0.0064--0.0788) \\
+SIREN w32, video & entropy decode & 12 & 0.0148 (0.0066--0.0714) \\
+SIREN w64, video & fit wall-clock, per seed & 3 & 17.5 (17.5--19.6) \\
+SIREN w64, video & fit CPU-seconds (all threads), per seed & 3 & 68.6 (68.2--76) \\
+SIREN w64, video & quantize + pack & 12 & 0.00228 (0.00176--0.028) \\
+SIREN w64, video & decode (30 frames) & 12 & 0.431 (0.393--0.52) \\
+SIREN w64, video & entropy encode & 12 & 0.0437 (0.0185--0.0905) \\
+SIREN w64, video & entropy decode & 12 & 0.0471 (0.0317--0.09) \\
+SIREN w128, video & fit wall-clock, per seed & 3 & 31 (28.9--35.1) \\
+SIREN w128, video & fit CPU-seconds (all threads), per seed & 3 & 122 (113--136) \\
+SIREN w128, video & quantize + pack & 12 & 0.00528 (0.00269--0.0611) \\
+SIREN w128, video & decode (30 frames) & 12 & 1.12 (1.01--1.33) \\
+SIREN w128, video & entropy encode & 12 & 0.133 (0.07--0.201) \\
+SIREN w128, video & entropy decode & 12 & 0.164 (0.113--0.211) \\
+x265 medium, video patch & encode (ffmpeg process, 16 CRFs) & 16 & 0.234 (0.171--0.531) \\
+x265 medium, video patch & decode (ffmpeg process, 16 CRFs) & 16 & 0.11 (0.101--0.146) \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{M2 run, hardware not recorded}} \\
+JPEG, Kodak (M2 run) & encode (in memory) & 216 & 0.00318 (0.00263--0.0149) \\
+HEVC-intra, Kodak (M2 run) & encode (ffmpeg process) & 144 & 0.245 (0.171--0.573) \\
+HEVC-intra, Kodak (M2 run) & decode (ffmpeg process) & 144 & 0.132 (0.0949--0.229) \\
+\bottomrule
+\end{tabular}

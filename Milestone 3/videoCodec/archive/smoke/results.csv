@@ -1,0 +1,2 @@
+width,bits,steps,seed,learning_rate,header_format,params,training_seconds,training_cpu_seconds,encode_seconds,decode_seconds,file_bytes,header_bytes,bpp,psnr_db,psnr_mean_frame_db
+8,8,2,42,0.0002,compact,203,0.082276,0.031250,0.007470,0.774912,285,82,0.001759259,9.743643,9.743840

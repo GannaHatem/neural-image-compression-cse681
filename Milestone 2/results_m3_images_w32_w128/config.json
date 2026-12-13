@@ -1,0 +1,19 @@
+{
+  "steps": 5000,
+  "widths": [
+    32,
+    128
+  ],
+  "bits": [
+    6,
+    8,
+    10
+  ],
+  "seed": 42,
+  "batch": 2048,
+  "threads": 4,
+  "dataset": "C:\\Users\\noura\\Documents\\ASU\\Masters\\Fall27\\Digital Image Processing\\Project Ganna and Gannah\\neural-image-compression-cse681\\Milestone 3\\kodak_dataset",
+  "torch": "2.7.1+cu118",
+  "numpy": "2.4.4",
+  "resolution": "original"
+}

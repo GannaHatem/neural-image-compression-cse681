@@ -1,0 +1,15 @@
+{
+  "dataset": "C:\\Users\\noura\\Documents\\ASU\\Masters\\Fall27\\Digital Image Processing\\Project\\kodak_dataset",
+  "crf": [
+    10,
+    20,
+    30,
+    40,
+    45,
+    51
+  ],
+  "preset": "medium",
+  "no_info": true,
+  "pix_fmt": "yuv444p",
+  "threads": 4
+}
