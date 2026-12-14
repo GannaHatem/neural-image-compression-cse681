@@ -34,7 +34,7 @@ Python imports: `torch`, `numpy`, `PIL`, `matplotlib`; scripts also use the
 Python standard library. Install with:
 
 ```powershell
-python -m pip install -r requirements.txt
+python -m pip install -r "Milestone 3\requirements.txt"
 ```
 
 FFmpeg must be on `PATH`, or passed with `--ffmpeg`.
