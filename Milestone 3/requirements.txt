@@ -1,0 +1,6 @@
+# Milestone 3 environment (Python 3.11.9)
+# Also needs FFmpeg with libx265 (M3 used FFmpeg 9.1), installed separately
+torch==2.7.1
+numpy==2.4.4
+Pillow==12.2.0
+matplotlib==3.10.9
