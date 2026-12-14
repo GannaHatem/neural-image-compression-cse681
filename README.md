@@ -1,7 +1,3 @@
-## Milestone 1
-
-CSE681: Advanced Digital Image and Video Processing
-
 # Neural Image and Video Compression
 
 CSE681: Advanced Digital Image and Video Processing, Project 3
