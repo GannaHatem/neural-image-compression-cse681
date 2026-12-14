@@ -30,6 +30,8 @@ FFmpeg with `libx265` must also be installed. The Kodak images are available
 from the [Kodak image suite](http://r0k.us/graphics/kodak/). Use new output
 folders for reruns, so that committed results are not overwritten.
 
+The root `requirements.txt` matches Milestone 3. `Milestone 2/requirements.txt` records the original Milestone 2 sweep.
+
 ---
 
 ## Milestone 1: proof of concept
