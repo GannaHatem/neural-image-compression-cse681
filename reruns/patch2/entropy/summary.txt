@@ -1,0 +1,18 @@
+width bits  n   raw_B    ec_B  saving%  entropy-bound%  lzma_B  all_lossless
+   32    6   3     1837    1565     14.8           18.9    1897  True
+   32    8   3     2421    2152     11.1           17.3    2291  True
+   32   10   3     3006    2736      9.0           19.1    3068  True
+   32   12   3     3591    3319      7.6           24.7    3643  True
+   64    6   3     6661    5180     22.2           23.9    6377  True
+   64    8   3     8853    7384     16.6           19.0    7575  True
+   64   10   3    11046    9579     13.3           17.1   10971  True
+   64   12   3    13239   11771     11.1           17.7   12895  True
+  128    6   3    25525   20838     18.4           19.4   24195  True
+  128    8   3    34005   29385     13.6           14.7   29780  True
+  128   10   3    42486   37882     10.8           12.4   42189  True
+  128   12   3    50967   46366      9.0           11.7   49779  True
+
+entropy-bound% excludes the cost of transmitting the model, so no coder reaches it. It is only
+meaningful when a tensor has many more symbols than the alphabet (2^bits); at 10-12 bits on
+small widths it is optimistic, so compare ec_B with raw_B, not with the bound.
+lzma_B is a generic compressor on the whole raw file, for reference.
