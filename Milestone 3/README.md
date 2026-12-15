@@ -34,7 +34,7 @@ Python imports: `torch`, `numpy`, `PIL`, `matplotlib`; scripts also use the
 Python standard library. Install with:
 
 ```powershell
-python -m pip install -r requirements.txt
+python -m pip install -r "Milestone 3\requirements.txt"
 ```
 
 FFmpeg must be on `PATH`, or passed with `--ffmpeg`.
@@ -168,6 +168,59 @@ python "Milestone 3\videoFourier\combined_table.py" --images "reruns\matched_ima
 
 The final committed table set includes Fourier, but rerun outputs are kept in
 `reruns\tables\`.
+
+## Second patch
+
+The second video patch is at `(1240, 320)`, 240x180, for frames 0 to 29. It
+uses rule A15 in `PROTOCOL.md`: SIREN widths 32/64/128, 6/8/10/12-bit weights,
+seeds 42/43/44, 5000 Adam steps, batch 2048, and 4 threads. The first-patch
+learning rates remain unchanged: 0.001 for widths 32/64 and 0.0001 for width
+128. These values are not tuned on the second patch.
+
+### x265 baselines
+
+Run both SEI-included and no-SEI baselines at the 16-CRF grid, then add CRF 37
+and 38.
+
+```powershell
+python "Milestone 3\videoBaseline\videoBaseline.py" --yuv "Milestone 3\HoneyBee.yuv" --out "reruns\patch2\sei" --crop-x 1240 --crop-y 320 --frames 30 --width 240 --height 180 --fps 120 --crfs 10 12 14 16 18 20 25 27 28 30 32 33 35 40 45 51
+python "Milestone 3\videoBaseline\videoBaseline.py" --yuv "Milestone 3\HoneyBee.yuv" --out "reruns\patch2\sei_x" --crop-x 1240 --crop-y 320 --frames 30 --width 240 --height 180 --fps 120 --crfs 37 38
+python "Milestone 3\videoBaseline\videoBaseline_noinfo.py" --yuv "Milestone 3\HoneyBee.yuv" --out "reruns\patch2\nosei" --crop-x 1240 --crop-y 320 --frames 30 --width 240 --height 180 --fps 120 --crfs 10 12 14 16 18 20 25 27 28 30 32 33 35 40 45 51
+python "Milestone 3\videoBaseline\videoBaseline_noinfo.py" --yuv "Milestone 3\HoneyBee.yuv" --out "reruns\patch2\nosei_x" --crop-x 1240 --crop-y 320 --frames 30 --width 240 --height 180 --fps 120 --crfs 37 38
+```
+
+The combined SEI and no-SEI baselines are:
+`reruns\patch2\sei\x265_results.csv` plus `reruns\patch2\sei_x\x265_results.csv`,
+and `reruns\patch2\nosei\x265_results.csv` plus
+`reruns\patch2\nosei_x\x265_results.csv`.
+
+### SIREN fits
+
+```powershell
+python "Milestone 3\videoCodec\video_codec.py" --reference "reruns\patch2\sei\ref_rgb.npy" --widths 32 64 --bits 6 8 10 12 --learning-rates 0.001 --seeds 42 43 44 --steps 5000 --batch 2048 --threads 4 --header compact --out "reruns\patch2\w32_w64"
+python "Milestone 3\videoCodec\video_codec.py" --reference "reruns\patch2\sei\ref_rgb.npy" --widths 128 --bits 6 8 10 12 --learning-rates 0.0001 --seeds 42 43 44 --steps 5000 --batch 2048 --threads 4 --header compact --out "reruns\patch2\w128"
+
+Import-Csv "reruns\patch2\w32_w64\results.csv","reruns\patch2\w128\results.csv" |
+  Export-Csv "reruns\patch2\final.csv" -NoTypeInformation
+```
+
+### Entropy coding
+
+```powershell
+python "Milestone 3\videoCodec\entropy_coding.py" "reruns\patch2\w32_w64" "reruns\patch2\w128" --out "reruns\patch2\entropy" --results-csv "reruns\patch2\final.csv"
+```
+
+### Matched-rate table
+
+```powershell
+python "Milestone 3\matched_video\matched_video.py" --neural "reruns\patch2\final.csv" --entropy "reruns\patch2\entropy\results.csv" --sei "reruns\patch2\sei\x265_results.csv" --sei-extra "reruns\patch2\sei_x\x265_results.csv" --nosei "reruns\patch2\nosei\x265_results.csv" --nosei-extra "reruns\patch2\nosei_x\x265_results.csv" --out "reruns\patch2\matched"
+```
+
+### Qualitative frames
+
+```powershell
+python "Milestone 3\qualitative_frames.py" --ref "reruns\patch2\sei\ref_rgb.npy" --codec-dir "Milestone 3\videoCodec" --neural "w32_8bit=reruns\patch2\w32_w64\w32_b8_lr0.001_s42.vnr" "w64_8bit=reruns\patch2\w32_w64\w64_b8_lr0.001_s42.vnr" "w128_8bit=reruns\patch2\w128\w128_b8_lr0.0001_s42.vnr" --x265 "x265_crf30_noSEI=reruns\patch2\nosei\crf30.hevc" --worst-from w32_8bit --frames 0 15 29 --out "reruns\patch2\qualitative"
+```
 
 ## Output locations
 
