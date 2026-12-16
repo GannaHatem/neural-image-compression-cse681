@@ -106,6 +106,12 @@ Run the commands in this order. Every command, with its exact arguments, is in
    `qualitative_frames.py`, `combined_table.py`).
 9. Second video patch at crop (1240, 320): the section "Second patch" of
    `Milestone 3\README.md`, under rule A15 in `PROTOCOL.md`.
+10. Milestone 2 follow-up studies cited in the report (optional, long): Milestone 2\m2_time_seed.py, then Milestone 2\M2_SIREN.py with --lrs 0.0002, using the following commands.
+   ```powershell
+   python -B "Milestone 2\m2_time_seed.py" --dataset "Milestone 3\kodak_dataset" --images 1 13 23 --seeds 42 43 44 --width 64 --bits 8 --steps 20000 --out "reruns\m2_time_seed"
+   python -B "Milestone 2\M2_SIREN.py" --dataset "Milestone 3\kodak_dataset" --images 1 13 23 --seeds 42 43 44 --widths 71 --lrs 0.0002 --steps 20000 --out "reruns\m2_siren" --fourier-csv "reruns\m2_time_seed\time_seed_raw.csv" --m2-csv "Milestone 2\neural_all.csv"
+   ```
+11. Milestone 1 proof of concept (optional): python run_m1.py --image "Milestone 3\kodak_dataset\kodim01.png" --steps 5000 --out "reruns\m1". Expected: 31.73 dB after 5,000 steps on the original machine, with an estimated rate of 5.19 bpp. Note: The PSNR may differ slightly on another machine, and the training time will too (56.70 s originally).
 
 Expected outputs are the committed files: the result CSVs next to each script,
 and the figures in `Milestone 3\figures\`.
